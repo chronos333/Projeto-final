@@ -181,7 +181,21 @@ erDiagram
 
 ---
 
-## 6. Instruções de Execução & Testes
+## 6. Tecnologias Utilizadas
+
+| Tecnologia | Finalidade no Projeto | Por que foi escolhida |
+|---|---|---|
+| **React 18** | Construção da interface e componentes reutilizáveis | Biblioteca madura e declarativa, ideal para dashboards interativos, modais e atualização reativa dos dados financeiros. |
+| **TypeScript 5** | Tipagem estática em toda a aplicação (`src/`) | Garante segurança nas regras financeiras, entidades (`Empresa`, `Usuario`, `Lancamento`) e controle de permissões (`ADMIN`, `FINANCEIRO`, `LEITOR`), evitando falhas em tempo de execução. |
+| **Vite 6** | Empacotador (bundler) e servidor de desenvolvimento | Proporciona inicialização instantânea, HMR rápido e build de produção otimizado. |
+| **Tailwind CSS 3** (+ `clsx`, `tailwind-merge`) | Estilização, responsividade e sistema de temas | Acelera a construção de interfaces responsivas (`360px` a `1920px`) e permite troca dinâmica de temas (`Claro`, `Escuro`, `Alto Contraste`) e escala de fonte (WCAG 2.1 AA). |
+| **Lucide React & Material Symbols** | Iconografia da interface | Ícones vetoriais leves e consistentes para facilitar a leitura visual de ações, categorias e equivalências. |
+| **Vitest 3** | Suíte de testes unitários (`src/__tests__/`) | Integração nativa com o Vite e execução rápida para validar cálculos financeiros, equivalências, isolamento por empresa e regras de acesso. |
+| **LocalStorage + PostgreSQL / Supabase** | Persistência local imediata e schema pronto para nuvem | O `localStorage` permite demonstrar e operar o sistema no navegador sem servidor externo; o script [supabase/schema.sql](supabase/schema.sql) em PostgreSQL prepara o ambiente de produção com autenticação e **Row Level Security (RLS)**. |
+
+---
+
+## 7. Instruções de Execução & Testes
 
 ### Pré-requisitos
 - **Node.js** v18+ (testado em v24.19.0)
@@ -211,7 +225,7 @@ npm run build
 
 ---
 
-## 7. Estrutura de Arquivos Implementada
+## 8. Estrutura de Arquivos Implementada
 
 ```
 ├── .gitignore

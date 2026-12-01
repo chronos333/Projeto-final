@@ -3,17 +3,138 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  /* Modo Claro Padrão — Paleta Corporativa Financeira */
+  :root,
+  html.theme-claro {
     --font-scale: 1;
-    --color-bg: #0f131c;
-    --color-surface: #0f131c;
-    --color-surface-container: #1c1f29;
-    --color-surface-container-low: #181b25;
-    --color-surface-container-high: #262a34;
-    --color-text-primary: #dfe2ef;
-    --color-text-secondary: #bacbbe;
-    --color-primary: #6dffba;
-    --color-primary-container: #00e599;
+    --color-bg: #f5f7f6;
+    --color-surface: #ffffff;
+    --color-surface-dim: #eef2f0;
+    --color-surface-container-lowest: #ffffff;
+    --color-surface-container-low: #ffffff;
+    --color-surface-container: #f8faf9;
+    --color-surface-container-high: #e4e9e7;
+    --color-surface-container-highest: #d4dcd9;
+    --color-surface-bright: #edf1ef;
+    --color-text-primary: #111827;
+    --color-text-secondary: #4b5563;
+    --color-outline-variant: #d1d9d6;
+    --color-outline: #6b7280;
+    --color-inverse-surface: #1f2937;
+    --color-inverse-on-surface: #f9fafb;
+
+    /* Verde Corporativo Vívido e Profundo */
+    --color-primary: #047857;
+    --color-primary-container: #047857;
+    --color-on-primary: #ffffff;
+    --color-on-primary-container: #ffffff;
+    --color-primary-fixed: #065f46;
+    --color-primary-fixed-dim: #064e3b;
+
+    /* Azul Ardósia Corporativo */
+    --color-secondary: #1e40af;
+    --color-secondary-container: #dbeafe;
+    --color-on-secondary: #ffffff;
+    --color-on-secondary-container: #1e3a8a;
+    --color-secondary-fixed: #eff6ff;
+    --color-secondary-fixed-dim: #bfdbfe;
+
+    /* Laranja/Âmbar Vívido e Escuro (Equivalências Tangíveis) */
+    --color-tertiary: #c2410c;
+    --color-tertiary-container: #ffedd5;
+    --color-on-tertiary: #ffffff;
+    --color-on-tertiary-container: #9a3412;
+    --color-tertiary-fixed: #ffedd5;
+    --color-tertiary-fixed-dim: #fed7aa;
+
+    /* Vermelho Vívido e Escuro (Erro / Despesa) */
+    --color-error: #c81e1e;
+    --color-error-container: #fee2e2;
+    --color-on-error: #ffffff;
+    --color-on-error-container: #991b1b;
+  }
+
+  /* Modo Escuro Opcional — Carvão Corporativo */
+  html.theme-escuro {
+    --color-bg: #11161b;
+    --color-surface: #161c22;
+    --color-surface-dim: #0e1317;
+    --color-surface-container-lowest: #141a20;
+    --color-surface-container-low: #182027;
+    --color-surface-container: #1e2730;
+    --color-surface-container-high: #27323d;
+    --color-surface-container-highest: #323f4c;
+    --color-surface-bright: #3a4856;
+    --color-text-primary: #e5eaef;
+    --color-text-secondary: #9aa7b4;
+    --color-outline-variant: #2d3843;
+    --color-outline: #7c8b99;
+    --color-inverse-surface: #e5eaef;
+    --color-inverse-on-surface: #182027;
+
+    /* Verde Vívido para Fundo Escuro */
+    --color-primary: #10b981;
+    --color-primary-container: #059669;
+    --color-on-primary: #ffffff;
+    --color-on-primary-container: #ffffff;
+    --color-primary-fixed: #047857;
+    --color-primary-fixed-dim: #065f46;
+
+    --color-secondary: #7aa2e3;
+    --color-secondary-container: #1e3a5f;
+    --color-on-secondary: #ffffff;
+    --color-on-secondary-container: #dbeafe;
+    --color-secondary-fixed: #264973;
+    --color-secondary-fixed-dim: #7aa2e3;
+
+    --color-tertiary: #f59e0b;
+    --color-tertiary-container: #78350f;
+    --color-on-tertiary: #ffffff;
+    --color-on-tertiary-container: #fef3c7;
+    --color-tertiary-fixed: #92400e;
+    --color-tertiary-fixed-dim: #f59e0b;
+
+    --color-error: #ef4444;
+    --color-error-container: #7f1d1d;
+    --color-on-error: #ffffff;
+    --color-on-error-container: #fee2e2;
+  }
+
+  /* Alto Contraste (WCAG AAA) */
+  html.theme-alto-contraste {
+    --color-bg: #000000;
+    --color-surface: #000000;
+    --color-surface-dim: #000000;
+    --color-surface-container-lowest: #000000;
+    --color-surface-container-low: #000000;
+    --color-surface-container: #000000;
+    --color-surface-container-high: #141414;
+    --color-surface-container-highest: #1f1f1f;
+    --color-surface-bright: #262626;
+    --color-text-primary: #ffffff;
+    --color-text-secondary: #ffff00;
+    --color-outline-variant: #ffffff;
+    --color-outline: #ffffff;
+    --color-inverse-surface: #ffffff;
+    --color-inverse-on-surface: #000000;
+    --color-primary: #00ff66;
+    --color-primary-container: #00ff66;
+    --color-on-primary: #000000;
+    --color-on-primary-container: #000000;
+    --color-primary-fixed: #00e65c;
+    --color-primary-fixed-dim: #00cc52;
+    --color-secondary: #66d9ff;
+    --color-secondary-container: #003366;
+    --color-on-secondary: #000000;
+    --color-on-secondary-container: #ffffff;
+    --color-tertiary: #ffff00;
+    --color-tertiary-container: #333300;
+    --color-on-tertiary: #000000;
+    --color-on-tertiary-container: #ffff00;
+    --color-error: #ff6666;
+    --color-error-container: #660000;
+    --color-on-error: #000000;
+    --color-on-error-container: #ffffff;
   }
 
   html {
@@ -23,28 +144,10 @@
   body {
     margin: 0;
     padding: 0;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #0f131c;
-    color: #dfe2ef;
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
     overflow-x: hidden;
-  }
-
-  /* Alto Contraste (WCAG AAA) */
-  html.theme-alto-contraste {
-    --color-bg: #000000;
-    --color-surface: #000000;
-    --color-surface-container: #000000;
-    --color-surface-container-low: #000000;
-    --color-surface-container-high: #121212;
-    --color-text-primary: #ffffff;
-    --color-text-secondary: #ffff00;
-    --color-primary: #00ff66;
-    --color-primary-container: #00ff66;
-  }
-
-  html.theme-alto-contraste body {
-    background-color: #000000 !important;
-    color: #ffffff !important;
   }
 
   html.theme-alto-contraste .bg-surface-container,
@@ -58,70 +161,12 @@
     color: #ffffff !important;
   }
 
-  html.theme-alto-contraste .text-on-surface-variant {
-    color: #ffffff !important;
-  }
-
   html.theme-alto-contraste button:focus-visible,
   html.theme-alto-contraste a:focus-visible,
   html.theme-alto-contraste input:focus-visible,
   html.theme-alto-contraste select:focus-visible {
     outline: 4px solid #ffff00 !important;
     outline-offset: 3px !important;
-  }
-
-  /* Modo Claro */
-  html.theme-claro {
-    --color-bg: #f8fafc;
-    --color-surface: #ffffff;
-    --color-surface-container: #ffffff;
-    --color-surface-container-low: #f1f5f9;
-    --color-surface-container-high: #e2e8f0;
-    --color-text-primary: #0f172a;
-    --color-text-secondary: #475569;
-    --color-primary: #00875a;
-    --color-primary-container: #00a86b;
-  }
-
-  html.theme-claro body {
-    background-color: #f8fafc !important;
-    color: #0f172a !important;
-  }
-
-  html.theme-claro .bg-background {
-    background-color: #f8fafc !important;
-  }
-
-  html.theme-claro .bg-surface-container-lowest {
-    background-color: #ffffff !important;
-  }
-
-  html.theme-claro .bg-surface-container-low {
-    background-color: #f1f5f9 !important;
-  }
-
-  html.theme-claro .bg-surface-container {
-    background-color: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-  }
-
-  html.theme-claro .bg-surface-container-high {
-    background-color: #e2e8f0 !important;
-  }
-
-  html.theme-claro .text-on-surface {
-    color: #0f172a !important;
-  }
-
-  html.theme-claro .text-on-surface-variant {
-    color: #475569 !important;
-  }
-
-  html.theme-claro aside,
-  html.theme-claro header {
-    background-color: #ffffff !important;
-    border-right: 1px solid #e2e8f0 !important;
-    border-bottom: 1px solid #e2e8f0 !important;
   }
 
   /* Redução de animações (WCAG 2.1) */
@@ -152,18 +197,23 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Alinhamento tabular para valores financeiros */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f131c;
+  background: var(--color-bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: #262a34;
+  background: var(--color-surface-container-highest);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #31353f;
+  background: var(--color-outline);
 }

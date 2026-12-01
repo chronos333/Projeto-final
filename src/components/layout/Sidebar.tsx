@@ -1,8 +1,9 @@
 import React from 'react';
 import { useApp, ViewPath } from '../../context/AppContext';
+import { BrandLogo } from '../common/BrandLogo';
 
 export const Sidebar: React.FC = () => {
-  const { currentView, setCurrentView, logout } = useApp();
+  const { currentView, setCurrentView, logout, isAdmin } = useApp();
 
   const navItems: { path: ViewPath; label: string; icon: string }[] = [
     { path: 'painel-geral', label: 'Painel Geral', icon: 'dashboard' },
@@ -10,6 +11,9 @@ export const Sidebar: React.FC = () => {
     { path: 'contas-e-categorias', label: 'Contas & Categorias', icon: 'account_balance' },
     { path: 'equivalencias', label: 'Equivalências', icon: 'scale' },
     { path: 'relatorios-ia', label: 'Relatórios IA', icon: 'auto_awesome' },
+    ...(isAdmin
+      ? [{ path: 'usuarios' as ViewPath, label: 'Equipe & Usuários', icon: 'manage_accounts' }]
+      : []),
     { path: 'acessibilidade-e-configuracoes', label: 'Acessibilidade & Configurações', icon: 'tune' },
   ];
 
@@ -21,11 +25,7 @@ export const Sidebar: React.FC = () => {
       <div className="flex flex-col">
         {/* Brand Header */}
         <div className="px-4 py-5 flex items-start gap-3 bg-surface-container-low border-b border-surface-container-high">
-          <div className="w-10 h-10 rounded-lg bg-primary-container flex items-center justify-center shrink-0 shadow-sm">
-            <span className="material-symbols-outlined text-on-primary-container text-[22px]" aria-hidden="true">
-              account_balance_wallet
-            </span>
-          </div>
+          <BrandLogo size="md" />
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="font-headline text-lg font-bold tracking-tight text-on-surface">
@@ -74,43 +74,22 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      {/* Footer System Badges (RNF01, RNF03) */}
-      <div className="p-4 flex flex-col gap-2 bg-surface-container-low border-t border-surface-container-high">
-        {/* RLS Badge */}
-        <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-surface-container-lowest border border-surface-container-high/40">
-          <div className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-primary text-[16px]" aria-hidden="true">
+      {/* Footer discreto */}
+      <div className="p-4 flex flex-col gap-2.5 bg-surface-container border-t border-outline-variant">
+        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-on-surface-variant">
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="material-symbols-outlined text-primary text-[15px]" aria-hidden="true">
               verified_user
             </span>
-            <span className="text-[11px] font-bold uppercase text-on-surface-variant">
-              RLS ATIVO • SUPABASE
-            </span>
-          </div>
-          <span className="text-[10px] font-mono text-primary font-bold">
-            SECURE
+            <span>Multiempresa • WCAG 2.1 AA</span>
           </span>
         </div>
 
-        {/* WCAG Badge */}
-        <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-surface-container-lowest border border-surface-container-high/40">
-          <div className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-tertiary text-[16px]" aria-hidden="true">
-              accessibility_new
-            </span>
-            <span className="text-[11px] font-bold uppercase text-on-surface-variant">
-              WCAG 2.1 AA
-            </span>
-          </div>
-          <span className="text-[10px] font-mono text-on-surface-variant font-semibold">
-            CONFORME
-          </span>
-        </div>
-
-        <div className="pt-1">
+        <div>
           <button
             type="button"
             onClick={logout}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
           >
             <span className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">

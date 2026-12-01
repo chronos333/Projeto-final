@@ -12,6 +12,7 @@ export const AcessibilidadeConfigView: React.FC = () => {
     toggleReduzirAnimacoes,
     updateEmpresa,
     resetDatabase,
+    isAdmin,
   } = useApp();
 
   // Estados locais do perfil da empresa
@@ -73,7 +74,7 @@ export const AcessibilidadeConfigView: React.FC = () => {
         <div className="flex items-center justify-between pb-3 border-b border-surface-container-high">
           <div>
             <h2 className="font-headline text-lg font-bold text-on-surface">
-              Acessibilidade &amp; Ergonomia Visual (RF15)
+              Acessibilidade &amp; Ergonomia Visual
             </h2>
             <p className="text-xs text-on-surface-variant">
               Conformidade rigorosa com a norma WCAG 2.1 nível AA para inclusão de todos os usuários
@@ -299,88 +300,92 @@ export const AcessibilidadeConfigView: React.FC = () => {
         </div>
       </section>
 
-      {/* SEÇÃO 3: DADOS CADASTRAIS DA EMPRESA (RF02) */}
-      <section className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-high/60 flex flex-col gap-4">
-        <h2 className="font-headline text-lg font-bold text-on-surface">
-          Dados da Empresa (RF02)
-        </h2>
+      {/* SEÇÃO 3: DADOS CADASTRAIS DA EMPRESA (RF02 - somente ADMIN) */}
+      {isAdmin && (
+        <>
+          <section className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-high/60 flex flex-col gap-4">
+            <h2 className="font-headline text-lg font-bold text-on-surface">
+              Dados da Empresa
+            </h2>
 
-        <form onSubmit={handleSalvarEmpresa} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-on-surface-variant mb-1">
-              Razão Social / Nome Fantasia *
-            </label>
-            <input
-              type="text"
-              value={nomeEmpresa}
-              onChange={(e) => setNomeEmpresa(e.target.value)}
-              required
-              className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
+            <form onSubmit={handleSalvarEmpresa} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-on-surface-variant mb-1">
+                  Razão Social / Nome Fantasia *
+                </label>
+                <input
+                  type="text"
+                  value={nomeEmpresa}
+                  onChange={(e) => setNomeEmpresa(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-medium text-on-surface-variant mb-1">
-              CNPJ *
-            </label>
-            <input
-              type="text"
-              value={cnpj}
-              onChange={(e) => setCnpj(e.target.value)}
-              required
-              className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
+              <div>
+                <label className="block text-xs font-medium text-on-surface-variant mb-1">
+                  CNPJ *
+                </label>
+                <input
+                  type="text"
+                  value={cnpj}
+                  onChange={(e) => setCnpj(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-medium text-on-surface-variant mb-1">
-              Regime Tributário Oficial *
-            </label>
-            <select
-              value={regime}
-              onChange={(e) => setRegime(e.target.value as RegimeTributario)}
-              className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="SIMPLES_NACIONAL">Simples Nacional (Microempresa)</option>
-              <option value="MEI">MEI (Microempreendedor Individual)</option>
-              <option value="LUCRO_PRESUMIDO">Lucro Presumido</option>
-            </select>
-          </div>
+              <div>
+                <label className="block text-xs font-medium text-on-surface-variant mb-1">
+                  Regime Tributário Oficial *
+                </label>
+                <select
+                  value={regime}
+                  onChange={(e) => setRegime(e.target.value as RegimeTributario)}
+                  className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="SIMPLES_NACIONAL">Simples Nacional (Microempresa)</option>
+                  <option value="MEI">MEI (Microempreendedor Individual)</option>
+                  <option value="LUCRO_PRESUMIDO">Lucro Presumido</option>
+                </select>
+              </div>
 
-          <div className="md:col-span-3 flex justify-end">
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all shadow-md active:scale-95 cursor-pointer"
-            >
-              Salvar Dados Cadastrais
-            </button>
-          </div>
-        </form>
-      </section>
+              <div className="md:col-span-3 flex justify-end">
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all shadow-md active:scale-95 cursor-pointer"
+                >
+                  Salvar Dados Cadastrais
+                </button>
+              </div>
+            </form>
+          </section>
 
-      {/* SEÇÃO 4: GERENCIAMENTO DE BANCO DE DADOS LOCAL */}
-      <section className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-high/60 flex flex-col gap-4">
-        <h2 className="font-headline text-base font-bold text-on-surface">
-          Gerenciamento do Banco de Dados
-        </h2>
-        <p className="text-xs text-on-surface-variant">
-          Você pode resetar todos os lançamentos, contas e relatórios para a base de demonstração original do SENAI a qualquer momento.
-        </p>
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('Deseja realmente restaurar os dados de demonstração originais?')) {
-                resetDatabase();
-                alert('Banco de dados restaurado com sucesso!');
-              }
-            }}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-surface-container text-error hover:bg-error hover:text-on-error transition-colors border border-surface-container-high cursor-pointer"
-          >
-            Restaurar Base de Demonstração Padrão
-          </button>
-        </div>
-      </section>
+          {/* SEÇÃO 4: GERENCIAMENTO DE BANCO DE DADOS LOCAL */}
+          <section className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-high/60 flex flex-col gap-4">
+            <h2 className="font-headline text-base font-bold text-on-surface">
+              Gerenciamento do Banco de Dados
+            </h2>
+            <p className="text-xs text-on-surface-variant">
+              Você pode resetar todos os lançamentos, contas e relatórios para a base de demonstração original do SENAI a qualquer momento.
+            </p>
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Deseja realmente restaurar os dados de demonstração originais?')) {
+                    resetDatabase();
+                    alert('Banco de dados restaurado com sucesso!');
+                  }
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-surface-container text-error hover:bg-error hover:text-on-error transition-colors border border-surface-container-high cursor-pointer"
+              >
+                Restaurar Base de Demonstração Padrão
+              </button>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 };

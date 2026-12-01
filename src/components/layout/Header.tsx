@@ -10,14 +10,13 @@ export const Header: React.FC = () => {
     cycleTamanhoFonte,
     toggleAltoContraste,
     setTema,
-    switchUsuarioPapel,
   } = useApp();
 
   const isDarkMode = state.usuario.tema === 'ESCURO';
   const isHighContrast = state.usuario.tema === 'ALTO_CONTRASTE';
 
   return (
-    <header className="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl z-40 px-6 shadow-[0_1px_8px_rgba(0,0,0,0.04)] flex items-center justify-between gap-4 border-b border-surface-container-high max-lg:left-0">
+    <header className="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest z-40 px-6 flex items-center justify-between gap-4 border-b border-outline-variant max-lg:left-0">
       {/* Informações da Empresa & Unidade Ativa */}
       <div className="flex items-center gap-4 min-w-0">
         <div className="flex items-center gap-3 min-w-0 bg-surface-container-low px-3 py-1.5 rounded-lg border border-surface-container-high/50">
@@ -108,7 +107,7 @@ export const Header: React.FC = () => {
           </button>
         </div>
 
-        {/* Perfil & Seletor de Papel (RF01, RF02) */}
+        {/* Perfil & Papel (somente leitura; alteração apenas pelo ADMIN) */}
         <div className="flex items-center gap-2 pl-1 bg-surface-container-low py-1 pr-3 rounded-lg border border-surface-container-high/50">
           <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary">
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -119,25 +118,9 @@ export const Header: React.FC = () => {
             <span className="text-xs font-semibold text-on-surface">
               {state.usuario.nome}
             </span>
-            <div className="flex items-center gap-1">
-              <span className="font-mono text-[10px] text-primary uppercase font-bold">
-                {state.usuario.papel}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const papeis: ('ADMIN' | 'FINANCEIRO' | 'LEITOR')[] = ['ADMIN', 'FINANCEIRO', 'LEITOR'];
-                  const currentIndex = papeis.indexOf(state.usuario.papel);
-                  const nextPapel = papeis[(currentIndex + 1) % papeis.length];
-                  switchUsuarioPapel(nextPapel);
-                }}
-                className="text-[9px] text-on-surface-variant hover:text-primary transition-colors underline"
-                title="Clique para alternar o papel do usuário (ADMIN / FINANCEIRO / LEITOR)"
-                aria-label={`Trocar papel do usuário. Papel atual: ${state.usuario.papel}`}
-              >
-                (alternar)
-              </button>
-            </div>
+            <span className="font-mono text-[10px] text-primary uppercase font-bold">
+              {state.usuario.papel}
+            </span>
           </div>
         </div>
       </div>

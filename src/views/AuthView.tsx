@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { RegimeTributario } from '../types';
+import { BrandLogo } from '../components/common/BrandLogo';
 
 export const AuthView: React.FC = () => {
   const { login, register } = useApp();
@@ -54,11 +55,7 @@ export const AuthView: React.FC = () => {
     <div className="flex flex-col items-center justify-center min-h-screen px-4 py-12">
       <div className="w-full max-w-md bg-surface-container-low rounded-2xl p-8 border border-surface-container-high shadow-xl flex flex-col gap-6">
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shadow-md">
-            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
-              account_balance_wallet
-            </span>
-          </div>
+          <BrandLogo size="lg" className="shadow-md" />
           <h1 className="font-headline text-xl font-bold text-on-surface">
             {modo === 'login' ? 'Entrar no Finance' : 'Criar Conta & Empresa'}
           </h1>

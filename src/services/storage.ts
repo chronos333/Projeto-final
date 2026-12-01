@@ -1,6 +1,7 @@
 import {
   Empresa,
   Usuario,
+  PapelUsuario,
   ContaFinanceira,
   Categoria,
   Lancamento,
@@ -21,9 +22,25 @@ export interface AuthAccount {
   nome: string;
   email: string;
   senha: string;
+  papel: PapelUsuario;
   nomeEmpresa: string;
   cnpj: string;
   regimeTributario: Empresa['regimeTributario'];
+}
+
+export interface CompanyUserSummary {
+  id: string;
+  empresaId: string;
+  nome: string;
+  email: string;
+  papel: PapelUsuario;
+  isDemoSeed?: boolean;
+}
+
+interface UserAccessibilityPrefs {
+  tamanhoFonte: number;
+  tema: Usuario['tema'];
+  reduzirAnimacoes: boolean;
 }
 
 export interface AppState {
@@ -54,7 +71,7 @@ export const SEED_DATA: AppState = {
     email: 'filipe@gmail.com',
     papel: 'ADMIN',
     tamanhoFonte: 100,
-    tema: 'ESCURO',
+    tema: 'CLARO',
     reduzirAnimacoes: false,
   },
   contas: [
@@ -414,8 +431,51 @@ export const SEED_DATA: AppState = {
   ],
 };
 
+function getCompanyStorageKey(empresaId: string): string {
+  return `${STORAGE_KEY}_emp_${empresaId}`;
+}
+
+function getUserPrefsKey(userId: string): string {
+  return `${STORAGE_KEY}_prefs_${userId}`;
+}
+
+function loadUserPrefs(userId: string): UserAccessibilityPrefs {
+  try {
+    const raw = localStorage.getItem(getUserPrefsKey(userId));
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<UserAccessibilityPrefs>;
+      return {
+        tamanhoFonte: parsed.tamanhoFonte ?? 100,
+        tema: parsed.tema ?? 'CLARO',
+        reduzirAnimacoes: parsed.reduzirAnimacoes ?? false,
+      };
+    }
+  } catch (err) {
+    console.error('Falha ao ler preferências do usuário:', err);
+  }
+  return {
+    tamanhoFonte: 100,
+    tema: 'CLARO',
+    reduzirAnimacoes: false,
+  };
+}
+
+function buildUsuarioFromAccount(account: AuthAccount): Usuario {
+  const prefs = loadUserPrefs(account.id);
+  return {
+    id: account.id,
+    empresaId: account.empresaId,
+    nome: account.nome,
+    email: account.email,
+    papel: account.papel,
+    tamanhoFonte: prefs.tamanhoFonte,
+    tema: prefs.tema,
+    reduzirAnimacoes: prefs.reduzirAnimacoes,
+  };
+}
+
 /**
- * Carrega o estado salvo para a conta; os dados de demonstração pertencem apenas ao usuário seed.
+ * Carrega o estado salvo para a empresa do usuário; os dados de demonstração pertencem apenas à empresa seed.
  */
 export function loadAppState(userId?: string, account?: AuthAccount): AppState {
   try {
@@ -425,21 +485,45 @@ export function loadAppState(userId?: string, account?: AuthAccount): AppState {
       return { ...SEED_DATA, ...JSON.parse(raw) };
     }
 
-    const userStorageKey = `${STORAGE_KEY}_${userId}`;
-    const raw = localStorage.getItem(userStorageKey);
-    if (raw) return { ...SEED_DATA, ...JSON.parse(raw) };
+    const resolvedAccount = account ?? getAuthAccounts().find((entry) => entry.id === userId);
+    const empresaId = resolvedAccount?.empresaId ?? (userId === DEMO_USER_ID ? SEED_DATA.empresa.id : undefined);
 
-    if (userId === DEMO_USER_ID) {
+    if (empresaId) {
+      const companyRaw = localStorage.getItem(getCompanyStorageKey(empresaId));
+      if (companyRaw) {
+        const parsed = { ...SEED_DATA, ...JSON.parse(companyRaw) } as AppState;
+        if (resolvedAccount) {
+          parsed.usuario = buildUsuarioFromAccount(resolvedAccount);
+        }
+        return parsed;
+      }
+    }
+
+    // Compatibilidade com chave legada por usuário
+    const legacyUserKey = `${STORAGE_KEY}_${userId}`;
+    const legacyUserRaw = localStorage.getItem(legacyUserKey);
+    if (legacyUserRaw) {
+      const parsed = { ...SEED_DATA, ...JSON.parse(legacyUserRaw) } as AppState;
+      if (resolvedAccount) {
+        parsed.usuario = buildUsuarioFromAccount(resolvedAccount);
+      }
+      saveAppState(parsed, userId);
+      return parsed;
+    }
+
+    if (userId === DEMO_USER_ID || empresaId === SEED_DATA.empresa.id) {
       const legacyState = localStorage.getItem(STORAGE_KEY);
-      const demoState = legacyState
+      const demoState: AppState = legacyState
         ? { ...SEED_DATA, ...JSON.parse(legacyState) }
-        : SEED_DATA;
-      demoState.usuario = { ...demoState.usuario, id: DEMO_USER_ID, email: 'filipe@gmail.com' };
+        : { ...SEED_DATA };
+      demoState.usuario = resolvedAccount
+        ? buildUsuarioFromAccount(resolvedAccount)
+        : { ...demoState.usuario, id: DEMO_USER_ID, email: 'filipe@gmail.com', papel: 'ADMIN', tema: loadUserPrefs(DEMO_USER_ID).tema };
       saveAppState(demoState, userId);
       return demoState;
     }
 
-    const initialState = createEmptyAppState(account);
+    const initialState = createEmptyAppState(resolvedAccount);
     saveAppState(initialState, userId);
     return initialState;
   } catch (err) {
@@ -449,24 +533,47 @@ export function loadAppState(userId?: string, account?: AuthAccount): AppState {
 }
 
 /**
- * Salva o estado completo no armazenamento isolado da conta.
+ * Salva o estado da empresa compartilhado por empresaId e as preferências pessoais do usuário.
  */
 export function saveAppState(state: AppState, userId?: string): void {
   try {
-    const key = userId ? `${STORAGE_KEY}_${userId}` : STORAGE_KEY;
-    localStorage.setItem(key, JSON.stringify(state));
+    if (state.empresa?.id) {
+      localStorage.setItem(getCompanyStorageKey(state.empresa.id), JSON.stringify(state));
+    } else {
+      const key = userId ? `${STORAGE_KEY}_${userId}` : STORAGE_KEY;
+      localStorage.setItem(key, JSON.stringify(state));
+    }
+
+    if (userId) {
+      const prefs: UserAccessibilityPrefs = {
+        tamanhoFonte: state.usuario.tamanhoFonte,
+        tema: state.usuario.tema,
+        reduzirAnimacoes: state.usuario.reduzirAnimacoes,
+      };
+      localStorage.setItem(getUserPrefsKey(userId), JSON.stringify(prefs));
+    }
   } catch (err) {
     console.error('Falha ao salvar no localStorage:', err);
   }
 }
 
 /**
- * Reseta o banco de dados local para o padrão de demonstração
+ * Reseta o banco de dados local da empresa para o estado inicial.
  */
 export function resetAppState(userId?: string, account?: AuthAccount): AppState {
-  const key = userId ? `${STORAGE_KEY}_${userId}` : STORAGE_KEY;
-  localStorage.removeItem(key);
-  const reset = userId === DEMO_USER_ID ? loadAppState(userId) : createEmptyAppState(account);
+  const resolvedAccount = account ?? (userId ? getAuthAccounts().find((entry) => entry.id === userId) : undefined);
+  const empresaId = resolvedAccount?.empresaId ?? (userId === DEMO_USER_ID ? SEED_DATA.empresa.id : undefined);
+
+  if (empresaId) {
+    localStorage.removeItem(getCompanyStorageKey(empresaId));
+  }
+  if (userId) {
+    localStorage.removeItem(`${STORAGE_KEY}_${userId}`);
+  }
+
+  const reset = empresaId === SEED_DATA.empresa.id
+    ? loadAppState(userId, resolvedAccount)
+    : createEmptyAppState(resolvedAccount);
   saveAppState(reset, userId);
   return reset;
 }
@@ -480,16 +587,7 @@ function createEmptyAppState(account?: AuthAccount): AppState {
     regimeTributario: account.regimeTributario,
     criadoEm: new Date().toISOString(),
   };
-  const usuario: Usuario = {
-    id: account.id,
-    empresaId: account.empresaId,
-    nome: account.nome,
-    email: account.email,
-    papel: 'ADMIN',
-    tamanhoFonte: 100,
-    tema: 'ESCURO',
-    reduzirAnimacoes: false,
-  };
+  const usuario = buildUsuarioFromAccount(account);
   return {
     empresa,
     usuario,
@@ -510,14 +608,21 @@ export function getAuthAccounts(): AuthAccount[] {
     nome: 'Filipe A. Reis',
     email: 'filipe@gmail.com',
     senha: '123456',
+    papel: 'ADMIN',
     nomeEmpresa: SEED_DATA.empresa.nome,
     cnpj: SEED_DATA.empresa.cnpj,
     regimeTributario: SEED_DATA.empresa.regimeTributario,
   };
   try {
     const stored = localStorage.getItem(AUTH_ACCOUNTS_KEY);
-    const accounts: AuthAccount[] = stored ? JSON.parse(stored) : [];
-    return [demoAccount, ...accounts.filter((account) => account.id !== DEMO_USER_ID)];
+    const rawAccounts: Partial<AuthAccount>[] = stored ? JSON.parse(stored) : [];
+    const normalizedAccounts: AuthAccount[] = rawAccounts
+      .filter((account): account is AuthAccount => Boolean(account.id && account.email))
+      .map((account) => ({
+        ...account,
+        papel: account.papel ?? 'ADMIN',
+      }));
+    return [demoAccount, ...normalizedAccounts.filter((account) => account.id !== DEMO_USER_ID)];
   } catch (err) {
     console.error('Falha ao ler contas cadastradas:', err);
     return [demoAccount];
@@ -531,8 +636,11 @@ export function authenticateAccount(email: string, senha: string): AuthAccount |
   ) || null;
 }
 
+/**
+ * Cadastro público inicial: sempre cria uma nova empresa e o primeiro usuário como ADMIN.
+ */
 export function registerAccount(
-  details: Omit<AuthAccount, 'id' | 'empresaId'>
+  details: Omit<AuthAccount, 'id' | 'empresaId' | 'papel'>
 ): AuthAccount {
   const accounts = getAuthAccounts();
   if (accounts.some((account) => account.email.toLowerCase() === details.email.trim().toLowerCase())) {
@@ -544,12 +652,189 @@ export function registerAccount(
     ...details,
     id,
     empresaId: `emp_${id}`,
+    papel: 'ADMIN',
     email: details.email.trim().toLowerCase(),
   };
   const registeredAccounts = accounts.filter((entry) => entry.id !== DEMO_USER_ID);
   registeredAccounts.push(account);
   localStorage.setItem(AUTH_ACCOUNTS_KEY, JSON.stringify(registeredAccounts));
   return account;
+}
+
+function assertAdminRole(actorPapel: PapelUsuario): void {
+  if (actorPapel !== 'ADMIN') {
+    throw new Error('Acesso negado: apenas administradores podem gerenciar contas de usuários.');
+  }
+}
+
+function saveRegisteredAccounts(accounts: AuthAccount[]): void {
+  const registeredOnly = accounts.filter((entry) => entry.id !== DEMO_USER_ID);
+  localStorage.setItem(AUTH_ACCOUNTS_KEY, JSON.stringify(registeredOnly));
+}
+
+export function listCompanyUsers(empresaId: string, actorPapel: PapelUsuario): CompanyUserSummary[] {
+  assertAdminRole(actorPapel);
+  return getAuthAccounts()
+    .filter((account) => account.empresaId === empresaId)
+    .map(({ id, empresaId: empId, nome, email, papel }) => ({
+      id,
+      empresaId: empId,
+      nome,
+      email,
+      papel,
+      isDemoSeed: id === DEMO_USER_ID,
+    }));
+}
+
+export function createEmployeeAccount(
+  actorAccount: AuthAccount,
+  input: { nome: string; email: string; senha: string; papel: PapelUsuario }
+): CompanyUserSummary {
+  assertAdminRole(actorAccount.papel);
+
+  const nome = input.nome.trim();
+  const email = input.email.trim().toLowerCase();
+  const senha = input.senha;
+
+  if (!nome) throw new Error('Informe o nome completo do funcionário.');
+  if (!email) throw new Error('Informe o e-mail do funcionário.');
+  if (!senha || senha.length < 6) throw new Error('A senha deve ter pelo menos 6 caracteres.');
+
+  const accounts = getAuthAccounts();
+  if (accounts.some((account) => account.email.toLowerCase() === email)) {
+    throw new Error('Este e-mail já está cadastrado no sistema.');
+  }
+
+  const id = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const newEmployee: AuthAccount = {
+    id,
+    empresaId: actorAccount.empresaId,
+    nome,
+    email,
+    senha,
+    papel: input.papel,
+    nomeEmpresa: actorAccount.nomeEmpresa,
+    cnpj: actorAccount.cnpj,
+    regimeTributario: actorAccount.regimeTributario,
+  };
+
+  saveRegisteredAccounts([...accounts, newEmployee]);
+
+  return {
+    id: newEmployee.id,
+    empresaId: newEmployee.empresaId,
+    nome: newEmployee.nome,
+    email: newEmployee.email,
+    papel: newEmployee.papel,
+  };
+}
+
+export function updateEmployeeAccount(
+  actorAccount: AuthAccount,
+  targetUserId: string,
+  updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
+): CompanyUserSummary {
+  assertAdminRole(actorAccount.papel);
+
+  if (targetUserId === DEMO_USER_ID) {
+    throw new Error('A conta padrão de demonstração não pode ser alterada.');
+  }
+
+  const accounts = getAuthAccounts();
+  const targetIndex = accounts.findIndex((account) => account.id === targetUserId);
+  if (targetIndex === -1) {
+    throw new Error('Usuário não encontrado.');
+  }
+
+  const target = accounts[targetIndex];
+  if (target.empresaId !== actorAccount.empresaId) {
+    throw new Error('Acesso negado: você só pode editar usuários da sua própria empresa.');
+  }
+
+  const nextNome = updates.nome !== undefined ? updates.nome.trim() : target.nome;
+  const nextEmail = updates.email !== undefined ? updates.email.trim().toLowerCase() : target.email;
+  const nextPapel = updates.papel ?? target.papel;
+  const nextSenha = updates.senha !== undefined && updates.senha.length > 0 ? updates.senha : target.senha;
+
+  if (!nextNome) throw new Error('O nome do usuário não pode ficar vazio.');
+  if (!nextEmail) throw new Error('O e-mail do usuário não pode ficar vazio.');
+  if (updates.senha !== undefined && updates.senha.length > 0 && updates.senha.length < 6) {
+    throw new Error('A nova senha deve ter pelo menos 6 caracteres.');
+  }
+
+  if (
+    nextEmail !== target.email.toLowerCase() &&
+    accounts.some((account) => account.id !== targetUserId && account.email.toLowerCase() === nextEmail)
+  ) {
+    throw new Error('Este e-mail já está sendo utilizado por outro usuário.');
+  }
+
+  if (targetUserId === actorAccount.id && nextPapel !== 'ADMIN') {
+    throw new Error('Você não pode alterar seu próprio perfil de administrador.');
+  }
+
+  if (target.papel === 'ADMIN' && nextPapel !== 'ADMIN') {
+    const adminCount = accounts.filter(
+      (account) => account.empresaId === actorAccount.empresaId && account.papel === 'ADMIN'
+    ).length;
+    if (adminCount <= 1) {
+      throw new Error('A empresa precisa manter pelo menos um administrador.');
+    }
+  }
+
+  const updated: AuthAccount = {
+    ...target,
+    nome: nextNome,
+    email: nextEmail,
+    papel: nextPapel,
+    senha: nextSenha,
+  };
+
+  const nextAccounts = accounts.map((account) => (account.id === targetUserId ? updated : account));
+  saveRegisteredAccounts(nextAccounts);
+
+  return {
+    id: updated.id,
+    empresaId: updated.empresaId,
+    nome: updated.nome,
+    email: updated.email,
+    papel: updated.papel,
+  };
+}
+
+export function deleteEmployeeAccount(actorAccount: AuthAccount, targetUserId: string): void {
+  assertAdminRole(actorAccount.papel);
+
+  if (targetUserId === DEMO_USER_ID) {
+    throw new Error('A conta padrão de demonstração não pode ser excluída.');
+  }
+
+  if (targetUserId === actorAccount.id) {
+    throw new Error('Você não pode excluir a própria conta enquanto está conectado.');
+  }
+
+  const accounts = getAuthAccounts();
+  const target = accounts.find((account) => account.id === targetUserId);
+  if (!target) {
+    throw new Error('Usuário não encontrado.');
+  }
+
+  if (target.empresaId !== actorAccount.empresaId) {
+    throw new Error('Acesso negado: você só pode excluir usuários da sua própria empresa.');
+  }
+
+  if (target.papel === 'ADMIN') {
+    const adminCount = accounts.filter(
+      (account) => account.empresaId === actorAccount.empresaId && account.papel === 'ADMIN'
+    ).length;
+    if (adminCount <= 1) {
+      throw new Error('A empresa precisa manter pelo menos um administrador.');
+    }
+  }
+
+  const nextAccounts = accounts.filter((account) => account.id !== targetUserId);
+  saveRegisteredAccounts(nextAccounts);
+  localStorage.removeItem(getUserPrefsKey(targetUserId));
 }
 
 export function loadAuthSession(): string | null {
@@ -567,10 +852,28 @@ export function saveAuthSession(userId: string | null): void {
   else localStorage.removeItem(AUTH_SESSION_KEY);
 }
 
+export interface SaudeFinanceira {
+  nota: 'A+' | 'A' | 'B' | 'C' | 'D' | '—';
+  descricao: string;
+  positivo: boolean;
+}
+
 /**
- * Calcula métricas do painel financeiro (RF08)
+ * Calcula a variação percentual entre período atual e anterior.
  */
-export function calcularMetricas(lancamentos: Lancamento[], contas: ContaFinanceira[]): MetricasFinanceiras {
+function calcularVariacaoPercentual(atual: number, anterior: number): number {
+  if (anterior === 0) return 0;
+  return Math.round(((atual - anterior) / Math.abs(anterior)) * 1000) / 10;
+}
+
+/**
+ * Calcula métricas do painel financeiro (RF08) com base nos lançamentos reais.
+ */
+export function calcularMetricas(
+  lancamentos: Lancamento[],
+  contas: ContaFinanceira[],
+  lancamentosAnteriores: Lancamento[] = []
+): MetricasFinanceiras {
   const receitaTotal = lancamentos
     .filter((l) => l.tipo === 'RECEITA')
     .reduce((acc, l) => acc + l.valor, 0);
@@ -588,7 +891,18 @@ export function calcularMetricas(lancamentos: Lancamento[], contas: ContaFinance
     .reduce((acc, c) => acc + c.saldoInicial, 0);
 
   const saldoConsolidado = saldoInicialContas + lucroLiquido;
-  const runwayMeses = despesaTotal > 0 ? Math.round((saldoConsolidado / despesaTotal) * 10) / 10 : 12;
+  const runwayMeses =
+    saldoConsolidado > 0 && despesaTotal > 0
+      ? Math.round((saldoConsolidado / despesaTotal) * 10) / 10
+      : 0;
+
+  const receitaAnterior = lancamentosAnteriores
+    .filter((l) => l.tipo === 'RECEITA')
+    .reduce((acc, l) => acc + l.valor, 0);
+  const despesaAnterior = lancamentosAnteriores
+    .filter((l) => l.tipo === 'DESPESA')
+    .reduce((acc, l) => acc + l.valor, 0);
+  const lucroAnterior = receitaAnterior - despesaAnterior;
 
   return {
     receitaTotal,
@@ -597,8 +911,46 @@ export function calcularMetricas(lancamentos: Lancamento[], contas: ContaFinance
     margemLucro: Math.round(margemLucro * 10) / 10,
     saldoConsolidado,
     runwayMeses,
-    variacaoReceitaPercentual: 14.2,
-    variacaoDespesaPercentual: -5.0,
-    variacaoLucroPercentual: 28.0,
+    variacaoReceitaPercentual: calcularVariacaoPercentual(receitaTotal, receitaAnterior),
+    variacaoDespesaPercentual: calcularVariacaoPercentual(despesaTotal, despesaAnterior),
+    variacaoLucroPercentual: calcularVariacaoPercentual(lucroLiquido, lucroAnterior),
   };
+}
+
+/**
+ * Calcula a nota real de Saúde Financeira com base em margem, lucro, saldo e runway.
+ */
+export function calcularSaudeFinanceira(
+  metricas: MetricasFinanceiras,
+  totalLancamentos: number
+): SaudeFinanceira {
+  if (totalLancamentos === 0 && metricas.saldoConsolidado === 0) {
+    return {
+      nota: '—',
+      descricao: 'Sem dados',
+      positivo: true,
+    };
+  }
+
+  let pontos = 0;
+  if (metricas.margemLucro >= 30) pontos += 40;
+  else if (metricas.margemLucro >= 15) pontos += 30;
+  else if (metricas.margemLucro >= 0) pontos += 15;
+
+  if (metricas.saldoConsolidado > 0) pontos += 25;
+  if (metricas.lucroLiquido > 0) pontos += 15;
+
+  if (metricas.runwayMeses >= 6 || (metricas.despesaTotal === 0 && metricas.saldoConsolidado > 0)) {
+    pontos += 20;
+  } else if (metricas.runwayMeses >= 3) {
+    pontos += 12;
+  } else if (metricas.runwayMeses >= 1) {
+    pontos += 5;
+  }
+
+  if (pontos >= 85) return { nota: 'A+', descricao: 'Excelente', positivo: true };
+  if (pontos >= 70) return { nota: 'A', descricao: 'Saudável', positivo: true };
+  if (pontos >= 55) return { nota: 'B', descricao: 'Estável', positivo: true };
+  if (pontos >= 35) return { nota: 'C', descricao: 'Atenção', positivo: false };
+  return { nota: 'D', descricao: 'Crítica', positivo: false };
 }

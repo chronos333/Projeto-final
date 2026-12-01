@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import {
   AppState,
   loadAppState,
@@ -10,7 +10,12 @@ import {
   loadAuthSession,
   registerAccount as createAccount,
   saveAuthSession,
+  listCompanyUsers,
+  createEmployeeAccount,
+  updateEmployeeAccount,
+  deleteEmployeeAccount,
   AuthAccount,
+  CompanyUserSummary,
 } from '../services/storage';
 import {
   Tema,
@@ -31,6 +36,7 @@ export type ViewPath =
   | 'contas-e-categorias'
   | 'equivalencias'
   | 'relatorios-ia'
+  | 'usuarios'
   | 'acessibilidade-e-configuracoes'
   | 'login-e-registro';
 
@@ -39,8 +45,11 @@ interface AppContextType {
   currentView: ViewPath;
   setCurrentView: (v: ViewPath) => void;
   isAuthenticated: boolean;
+  isAdmin: boolean;
+  canEditFinancial: boolean;
+  isReadOnly: boolean;
   login: (email: string, senha: string) => boolean;
-  register: (details: Omit<AuthAccount, 'id' | 'empresaId'>) => void;
+  register: (details: Omit<AuthAccount, 'id' | 'empresaId' | 'papel'>) => void;
   logout: () => void;
   activeExpenseItem: ItemEquivalencia | null;
   activeProfitItem: ItemEquivalencia | null;
@@ -65,8 +74,16 @@ interface AppContextType {
   setMetaLucroUnidades: (units: number) => void;
   addRelatorio: (r: RelatorioIA) => void;
   updateEmpresa: (emp: Partial<Empresa>) => void;
-  switchUsuarioPapel: (papel: PapelUsuario) => void;
   resetDatabase: () => void;
+  // Gestão de Funcionários (somente ADMIN)
+  companyUsers: CompanyUserSummary[];
+  refreshCompanyUsers: () => void;
+  createEmployee: (input: { nome: string; email: string; senha: string; papel: PapelUsuario }) => CompanyUserSummary;
+  updateEmployee: (
+    targetUserId: string,
+    updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
+  ) => CompanyUserSummary;
+  deleteEmployee: (targetUserId: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -78,9 +95,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const account = userId ? getAuthAccounts().find((entry) => entry.id === userId) : undefined;
     return loadAppState(userId || undefined, account);
   });
-  const [currentView, setCurrentView] = useState<ViewPath>('painel-geral');
+  const [currentView, setCurrentViewState] = useState<ViewPath>('painel-geral');
+  const [companyUsers, setCompanyUsers] = useState<CompanyUserSummary[]>([]);
 
-  // Salva os dados somente no espaço isolado do usuário autenticado.
+  const isAdmin = state.usuario.papel === 'ADMIN';
+  const canEditFinancial = state.usuario.papel === 'ADMIN' || state.usuario.papel === 'FINANCEIRO';
+  const isReadOnly = state.usuario.papel === 'LEITOR';
+
+  const setCurrentView = useCallback(
+    (v: ViewPath) => {
+      if (v === 'usuarios' && state.usuario.papel !== 'ADMIN') {
+        setCurrentViewState('painel-geral');
+        return;
+      }
+      setCurrentViewState(v);
+    },
+    [state.usuario.papel]
+  );
+
+  const refreshCompanyUsers = useCallback(() => {
+    if (!authenticatedUserId || state.usuario.papel !== 'ADMIN') {
+      setCompanyUsers([]);
+      return;
+    }
+    try {
+      setCompanyUsers(listCompanyUsers(state.empresa.id, state.usuario.papel));
+    } catch {
+      setCompanyUsers([]);
+    }
+  }, [authenticatedUserId, state.empresa.id, state.usuario.papel]);
+
+  useEffect(() => {
+    refreshCompanyUsers();
+  }, [refreshCompanyUsers]);
+
+  // Salva os dados da empresa e as preferências pessoais do usuário autenticado.
   useEffect(() => {
     if (authenticatedUserId) saveAppState(state, authenticatedUserId);
   }, [state, authenticatedUserId]);
@@ -91,11 +140,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState(loadAppState(account.id, account));
     saveAuthSession(account.id);
     setAuthenticatedUserId(account.id);
-    setCurrentView('painel-geral');
+    setCurrentViewState('painel-geral');
     return true;
   };
 
-  const register = (details: Omit<AuthAccount, 'id' | 'empresaId'>): void => {
+  const register = (details: Omit<AuthAccount, 'id' | 'empresaId' | 'papel'>): void => {
     const account = createAccount(details);
     loadAppState(account.id, account);
   };
@@ -103,8 +152,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = () => {
     saveAuthSession(null);
     setAuthenticatedUserId(null);
+    setCompanyUsers([]);
     setState(loadAppState());
-    setCurrentView('painel-geral');
+    setCurrentViewState('painel-geral');
   };
 
   // Aplica classes de acessibilidade no elemento <html> (RF15, RNF01)
@@ -200,8 +250,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
-  // Funções de Negócio
+  // Funções de Negócio (bloqueadas para LEITOR)
   const addLancamento = (l: Omit<Lancamento, 'id'>) => {
+    if (!canEditFinancial) return;
     const novo: Lancamento = {
       ...l,
       id: `lanc_${Date.now()}`,
@@ -213,6 +264,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateLancamento = (l: Lancamento) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       lancamentos: prev.lancamentos.map((item) => (item.id === l.id ? l : item)),
@@ -220,6 +272,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteLancamento = (id: string) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       lancamentos: prev.lancamentos.filter((l) => l.id !== id),
@@ -227,6 +280,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addConta = (c: Omit<ContaFinanceira, 'id'>) => {
+    if (!canEditFinancial) return;
     const nova: ContaFinanceira = {
       ...c,
       id: `cta_${Date.now()}`,
@@ -238,6 +292,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleContaAtiva = (id: string) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       contas: prev.contas.map((c) => (c.id === id ? { ...c, ativa: !c.ativa } : c)),
@@ -245,6 +300,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCategoria = (c: Omit<Categoria, 'id'>) => {
+    if (!canEditFinancial) return;
     const nova: Categoria = {
       ...c,
       id: `cat_${Date.now()}`,
@@ -256,6 +312,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleCategoriaAtiva = (id: string) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       categorias: prev.categorias.map((c) => (c.id === id ? { ...c, ativa: !c.ativa } : c)),
@@ -263,6 +320,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addItemEquivalencia = (i: Omit<ItemEquivalencia, 'id'>) => {
+    if (!canEditFinancial) return;
     const novo: ItemEquivalencia = {
       ...i,
       id: `item_${Date.now()}`,
@@ -274,6 +332,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteItemEquivalencia = (id: string) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       itensEquivalencia: prev.itensEquivalencia.filter((item) => item.id !== id),
@@ -281,6 +340,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const setConfigEquivalencia = (itemId: string, aplicacao: 'DESPESA' | 'LUCRO') => {
+    if (!canEditFinancial) return;
     setState((prev) => {
       const filtered = prev.configsEquivalencia.filter((c) => c.aplicacao !== aplicacao);
       const nova: ConfigEquivalencia = {
@@ -298,6 +358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const setMetaLucroUnidades = (units: number) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       metaLucroUnidades: units,
@@ -305,6 +366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addRelatorio = (r: RelatorioIA) => {
+    if (!canEditFinancial) return;
     setState((prev) => ({
       ...prev,
       relatorios: [r, ...prev.relatorios],
@@ -312,25 +374,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateEmpresa = (emp: Partial<Empresa>) => {
+    if (!isAdmin) return;
     setState((prev) => ({
       ...prev,
       empresa: { ...prev.empresa, ...emp },
     }));
   };
 
-  const switchUsuarioPapel = (papel: PapelUsuario) => {
-    setState((prev) => ({
-      ...prev,
-      usuario: { ...prev.usuario, papel },
-    }));
-  };
-
   const resetDatabase = () => {
+    if (!isAdmin) return;
     const account = authenticatedUserId
       ? getAuthAccounts().find((entry) => entry.id === authenticatedUserId)
       : undefined;
     const reset = resetAppState(authenticatedUserId || undefined, account);
     setState(reset);
+  };
+
+  const getActorAccount = (): AuthAccount => {
+    if (!isAdmin || !authenticatedUserId) {
+      throw new Error('Acesso negado: apenas administradores podem gerenciar contas de usuários.');
+    }
+    const actor = getAuthAccounts().find((entry) => entry.id === authenticatedUserId);
+    if (!actor || actor.papel !== 'ADMIN') {
+      throw new Error('Acesso negado: apenas administradores podem gerenciar contas de usuários.');
+    }
+    return actor;
+  };
+
+  const createEmployee = (input: {
+    nome: string;
+    email: string;
+    senha: string;
+    papel: PapelUsuario;
+  }): CompanyUserSummary => {
+    const actor = getActorAccount();
+    const created = createEmployeeAccount(actor, input);
+    refreshCompanyUsers();
+    return created;
+  };
+
+  const updateEmployee = (
+    targetUserId: string,
+    updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
+  ): CompanyUserSummary => {
+    const actor = getActorAccount();
+    const updated = updateEmployeeAccount(actor, targetUserId, updates);
+    if (targetUserId === actor.id) {
+      setState((prev) => ({
+        ...prev,
+        usuario: {
+          ...prev.usuario,
+          nome: updated.nome,
+          email: updated.email,
+        },
+      }));
+    }
+    refreshCompanyUsers();
+    return updated;
+  };
+
+  const deleteEmployee = (targetUserId: string): void => {
+    const actor = getActorAccount();
+    deleteEmployeeAccount(actor, targetUserId);
+    refreshCompanyUsers();
   };
 
   return (
@@ -340,6 +446,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentView,
         setCurrentView,
         isAuthenticated: authenticatedUserId !== null,
+        isAdmin,
+        canEditFinancial,
+        isReadOnly,
         login,
         register,
         logout,
@@ -364,8 +473,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setMetaLucroUnidades,
         addRelatorio,
         updateEmpresa,
-        switchUsuarioPapel,
         resetDatabase,
+        companyUsers,
+        refreshCompanyUsers,
+        createEmployee,
+        updateEmployee,
+        deleteEmployee,
       }}
     >
       {children}

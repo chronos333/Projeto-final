@@ -25,8 +25,18 @@ export const AccessibleChartTable: React.FC<AccessibleChartTableProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'chart' | 'table'>('chart');
 
-  // Encontra o maior valor para escalar as barras do gráfico SVG
-  const maxVal = Math.max(...data.map((d) => Math.max(d.receita, d.despesa)), 150000);
+  // Encontra o maior valor para escalar as barras do gráfico SVG dinamicamente
+  const maxVal = Math.max(...data.map((d) => Math.max(d.receita, d.despesa)), 100);
+  const hasAnyData = data.some((d) => d.receita > 0 || d.despesa > 0);
+
+  const formatAxisLabel = (val: number): string => {
+    if (val === 0) return '0';
+    if (val >= 1000) {
+      const k = val / 1000;
+      return `${Number.isInteger(k) ? k : k.toFixed(1).replace('.', ',')}k`;
+    }
+    return `${Math.round(val)}`;
+  };
 
   return (
     <div className="w-full flex flex-col justify-between">
@@ -102,10 +112,23 @@ export const AccessibleChartTable: React.FC<AccessibleChartTableProps> = ({
           className="w-full flex flex-col"
         >
           <div
-            className="w-full h-72 py-2 flex flex-col justify-between"
+            className="w-full h-72 py-2 flex flex-col justify-between relative"
             role="img"
-            aria-label="Gráfico de colunas comparativo de receitas e despesas nos últimos meses de 2026"
+            aria-label={`Gráfico de colunas comparativo de receitas e despesas: ${title}`}
           >
+            {!hasAnyData ? (
+              <div className="w-full h-full flex flex-col items-center justify-center text-center gap-2 border border-dashed border-surface-container-high rounded-xl bg-surface-container-lowest/40 px-4">
+                <span className="material-symbols-outlined text-3xl text-on-surface-variant" aria-hidden="true">
+                  bar_chart
+                </span>
+                <p className="text-sm font-semibold text-on-surface">
+                  Nenhuma movimentação neste período
+                </p>
+                <p className="text-xs text-on-surface-variant max-w-sm">
+                  Registre receitas ou despesas para visualizar a evolução mensal no gráfico e na tabela acessível.
+                </p>
+              </div>
+            ) : (
             <svg
               className="w-full h-full"
               viewBox="0 0 680 230"
@@ -119,10 +142,10 @@ export const AccessibleChartTable: React.FC<AccessibleChartTableProps> = ({
               <line className="text-outline-variant/30" stroke="currentColor" strokeDasharray="4 4" x1="40" x2="660" y1="120" y2="120" />
               <line className="text-outline-variant/30" stroke="currentColor" strokeDasharray="4 4" x1="40" x2="660" y1="170" y2="170" />
 
-              {/* Rótulos do Eixo Y */}
-              <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="5" y="24">150k</text>
-              <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="5" y="74">100k</text>
-              <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="12" y="124">50k</text>
+              {/* Rótulos do Eixo Y (dinâmicos) */}
+              <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="5" y="24">{formatAxisLabel(maxVal)}</text>
+              <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="5" y="74">{formatAxisLabel((maxVal * 2) / 3)}</text>
+              <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="5" y="124">{formatAxisLabel(maxVal / 3)}</text>
               <text className="text-on-surface-variant font-mono text-[11px]" fill="currentColor" x="25" y="174">0</text>
 
               {/* Colunas dos Meses */}
@@ -174,6 +197,7 @@ export const AccessibleChartTable: React.FC<AccessibleChartTableProps> = ({
               {/* Linha de Base */}
               <line className="text-outline" stroke="currentColor" strokeWidth="1.5" x1="40" x2="660" y1="170" y2="170" />
             </svg>
+            )}
           </div>
 
           {/* Legenda do Gráfico */}

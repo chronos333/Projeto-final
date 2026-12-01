@@ -11,9 +11,9 @@ import {
   TETO_TOLERANCIA_MEI,
 } from '../services/simplesNacionalService';
 import { gerarRelatorioIA } from '../services/aiReportService';
-import { calcularMetricas, SEED_DATA } from '../services/storage';
+import { calcularMetricas, calcularSaudeFinanceira, SEED_DATA } from '../services/storage';
 
-describe('Equivalence Engine (RF09, RF10, RF12)', () => {
+describe('Equivalence Engine', () => {
   it('deve formatar moeda brasileira corretamente', () => {
     const formatado = formatCurrency(7500);
     // Deve conter R$ e 7.500,00
@@ -78,7 +78,7 @@ describe('Motor Fiscal MEI & Simples Nacional (dicas-professor.txt)', () => {
   });
 });
 
-describe('Relatórios com IA e Privacidade LGPD (RF13, RNF04)', () => {
+describe('Relatórios com IA e Privacidade LGPD', () => {
   it('deve gerar análise comparativa causal agregada sem expor dados pessoais', () => {
     const fallbackItem = SEED_DATA.itensEquivalencia[0];
     const rel = gerarRelatorioIA(
@@ -101,12 +101,83 @@ describe('Relatórios com IA e Privacidade LGPD (RF13, RNF04)', () => {
   });
 });
 
-describe('Métricas do Painel Financeiro (RF08)', () => {
+describe('Métricas do Painel Financeiro', () => {
   it('deve consolidar receita, despesa, lucro e saldo corretamente', () => {
     const metricas = calcularMetricas(SEED_DATA.lancamentos, SEED_DATA.contas);
     expect(metricas.receitaTotal).toBeGreaterThan(0);
     expect(metricas.despesaTotal).toBeGreaterThan(0);
     expect(metricas.lucroLiquido).toBe(metricas.receitaTotal - metricas.despesaTotal);
     expect(metricas.saldoConsolidado).toBeGreaterThan(0);
+  });
+
+  it('deve retornar zeros e saúde "Sem dados" para conta recém-criada sem lançamentos', () => {
+    const metricas = calcularMetricas([], []);
+    expect(metricas.receitaTotal).toBe(0);
+    expect(metricas.despesaTotal).toBe(0);
+    expect(metricas.lucroLiquido).toBe(0);
+    expect(metricas.saldoConsolidado).toBe(0);
+    expect(metricas.runwayMeses).toBe(0);
+    expect(metricas.variacaoReceitaPercentual).toBe(0);
+    expect(metricas.variacaoDespesaPercentual).toBe(0);
+    expect(metricas.variacaoLucroPercentual).toBe(0);
+
+    const saude = calcularSaudeFinanceira(metricas, 0);
+    expect(saude.nota).toBe('—');
+    expect(saude.descricao).toBe('Sem dados');
+  });
+
+  it('deve calcular variações percentuais reais e nota de saúde financeira', () => {
+    const atual = [
+      {
+        id: '1',
+        empresaId: 'emp_x',
+        contaId: 'cta_x',
+        categoriaId: 'cat_r',
+        tipo: 'RECEITA' as const,
+        valor: 15000,
+        data: '2026-11-10',
+        descricao: 'Venda',
+      },
+      {
+        id: '2',
+        empresaId: 'emp_x',
+        contaId: 'cta_x',
+        categoriaId: 'cat_d',
+        tipo: 'DESPESA' as const,
+        valor: 5000,
+        data: '2026-11-12',
+        descricao: 'Custo',
+      },
+    ];
+    const anterior = [
+      {
+        id: '0',
+        empresaId: 'emp_x',
+        contaId: 'cta_x',
+        categoriaId: 'cat_r',
+        tipo: 'RECEITA' as const,
+        valor: 10000,
+        data: '2026-10-10',
+        descricao: 'Venda anterior',
+      },
+    ];
+    const contas = [
+      {
+        id: 'cta_x',
+        empresaId: 'emp_x',
+        nome: 'Banco X',
+        tipo: 'BANCO' as const,
+        saldoInicial: 30000,
+        ativa: true,
+      },
+    ];
+
+    const metricas = calcularMetricas(atual, contas, anterior);
+    expect(metricas.variacaoReceitaPercentual).toBe(50);
+    expect(metricas.lucroLiquido).toBe(10000);
+
+    const saude = calcularSaudeFinanceira(metricas, atual.length);
+    expect(saude.nota).toBe('A+');
+    expect(saude.positivo).toBe(true);
   });
 });

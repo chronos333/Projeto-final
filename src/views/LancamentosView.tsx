@@ -13,6 +13,7 @@ export const LancamentosView: React.FC = () => {
     activeExpenseItem,
     activeProfitItem,
     setCurrentView,
+    canEditFinancial,
   } = useApp();
 
   // Estados de Filtro (RF07)
@@ -106,8 +107,6 @@ export const LancamentosView: React.FC = () => {
               swap_horiz
             </span>
             <span>Tesouraria Operacional</span>
-            <span>•</span>
-            <span className="text-primary font-bold">RF05 • RF06 • RF12</span>
           </div>
           <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
             Lançamentos &amp; Movimentações
@@ -128,30 +127,34 @@ export const LancamentosView: React.FC = () => {
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               download
             </span>
-            <span>Exportar CSV (RF17)</span>
+            <span>Exportar CSV</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleOpenModal('DESPESA')}
-            className="flex items-center gap-2 px-4 py-2.5 bg-error-container hover:bg-error-container/80 text-on-error-container text-xs font-bold rounded-lg transition-transform active:scale-95 border border-error/20 cursor-pointer focus-visible:ring-2 focus-visible:ring-error"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              arrow_upward
-            </span>
-            <span>Nova Despesa</span>
-          </button>
+          {canEditFinancial && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleOpenModal('DESPESA')}
+                className="flex items-center gap-2 px-4 py-2.5 bg-error-container hover:bg-error-container/80 text-on-error-container text-xs font-bold rounded-lg transition-transform active:scale-95 border border-error/20 cursor-pointer focus-visible:ring-2 focus-visible:ring-error"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  arrow_upward
+                </span>
+                <span>Nova Despesa</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => handleOpenModal('RECEITA')}
-            className="flex items-center gap-2 px-4 py-2.5 bg-primary-container hover:bg-primary-fixed text-on-primary-container text-xs font-bold rounded-lg shadow-sm transition-transform active:scale-95 border border-primary/20 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              arrow_downward
-            </span>
-            <span>Nova Receita</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => handleOpenModal('RECEITA')}
+                className="flex items-center gap-2 px-4 py-2.5 bg-primary-container hover:bg-primary-fixed text-on-primary-container text-xs font-bold rounded-lg shadow-sm transition-transform active:scale-95 border border-primary/20 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  arrow_downward
+                </span>
+                <span>Nova Receita</span>
+              </button>
+            </>
+          )}
         </div>
       </section>
 
@@ -387,30 +390,34 @@ export const LancamentosView: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingItem(item)}
-                            className="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-primary transition-colors focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
-                            title="Editar Lançamento (RF06)"
-                            aria-label={`Editar lançamento ${item.descricao}`}
-                          >
-                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                              edit
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(item.id, item.descricao)}
-                            className="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-error transition-colors focus-visible:ring-2 focus-visible:ring-error cursor-pointer"
-                            title="Excluir Lançamento (RF06)"
-                            aria-label={`Excluir lançamento ${item.descricao}`}
-                          >
-                            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                              delete
-                            </span>
-                          </button>
-                        </div>
+                        {canEditFinancial ? (
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingItem(item)}
+                              className="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-primary transition-colors focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                              title="Editar Lançamento"
+                              aria-label={`Editar lançamento ${item.descricao}`}
+                            >
+                              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                                edit
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item.id, item.descricao)}
+                              className="p-1.5 rounded hover:bg-surface-bright text-on-surface-variant hover:text-error transition-colors focus-visible:ring-2 focus-visible:ring-error cursor-pointer"
+                              title="Excluir Lançamento"
+                              aria-label={`Excluir lançamento ${item.descricao}`}
+                            >
+                              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                                delete
+                              </span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-on-surface-variant font-mono">Somente leitura</span>
+                        )}
                       </td>
                     </tr>
                   );

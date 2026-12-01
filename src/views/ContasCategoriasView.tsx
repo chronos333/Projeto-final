@@ -10,6 +10,7 @@ export const ContasCategoriasView: React.FC = () => {
     toggleContaAtiva,
     addCategoria,
     toggleCategoriaAtiva,
+    canEditFinancial,
   } = useApp();
 
   // Estados dos formulários de nova conta e nova categoria
@@ -75,8 +76,6 @@ export const ContasCategoriasView: React.FC = () => {
               account_balance
             </span>
             <span>Estrutura Cadastral</span>
-            <span>•</span>
-            <span className="text-primary font-bold">RF03 • RF04</span>
           </div>
           <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
             Contas &amp; Categorias
@@ -86,29 +85,31 @@ export const ContasCategoriasView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsNovaContaOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-primary-container hover:bg-primary text-on-primary-container text-xs font-bold rounded-lg shadow-sm transition-transform active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              add_circle
-            </span>
-            <span>Nova Conta (RF03)</span>
-          </button>
+        {canEditFinancial && (
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsNovaContaOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-primary-container hover:bg-primary text-on-primary-container text-xs font-bold rounded-lg shadow-sm transition-transform active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                add_circle
+              </span>
+              <span>Nova Conta</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setIsNovaCategoriaOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-container-high hover:bg-surface-bright text-on-surface text-xs font-semibold rounded-lg border border-surface-container-high cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              category
-            </span>
-            <span>Nova Categoria (RF04)</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setIsNovaCategoriaOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-surface-container-high hover:bg-surface-bright text-on-surface text-xs font-semibold rounded-lg border border-surface-container-high cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                category
+              </span>
+              <span>Nova Categoria</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* SEÇÃO 1: CONTAS FINANCEIRAS (RF03) */}
@@ -152,12 +153,13 @@ export const ContasCategoriasView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => toggleContaAtiva(conta.id)}
-                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                      disabled={!canEditFinancial}
+                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                         conta.ativa
                           ? 'bg-primary/10 text-primary hover:bg-primary/20'
                           : 'bg-surface-container-high text-on-surface-variant hover:text-on-surface'
                       }`}
-                      title="Alternar ativação da conta"
+                      title={canEditFinancial ? 'Alternar ativação da conta' : 'Somente leitura'}
                     >
                       {conta.ativa ? 'ATIVA' : 'INATIVA'}
                     </button>
@@ -292,12 +294,13 @@ export const ContasCategoriasView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => toggleCategoriaAtiva(cat.id)}
-                  className={`text-[10px] font-mono font-bold px-2 py-1 rounded transition-colors cursor-pointer ${
+                  disabled={!canEditFinancial}
+                  className={`text-[10px] font-mono font-bold px-2 py-1 rounded transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                     cat.ativa
                       ? 'bg-primary/10 text-primary hover:bg-primary/20'
                       : 'bg-surface-container-high text-on-surface-variant hover:text-on-surface'
                   }`}
-                  title="Alternar ativação da categoria"
+                  title={canEditFinancial ? 'Alternar ativação da categoria' : 'Somente leitura'}
                 >
                   {cat.ativa ? 'ATIVA' : 'INATIVA'}
                 </button>
@@ -319,7 +322,7 @@ export const ContasCategoriasView: React.FC = () => {
             className="w-full max-w-md bg-surface-container rounded-2xl p-6 shadow-2xl border border-surface-container-high flex flex-col gap-4"
           >
             <h2 className="font-headline text-base font-bold text-on-surface">
-              Cadastrar Nova Conta Financeira (RF03)
+              Cadastrar Nova Conta Financeira
             </h2>
 
             <div>
@@ -409,7 +412,7 @@ export const ContasCategoriasView: React.FC = () => {
             className="w-full max-w-md bg-surface-container rounded-2xl p-6 shadow-2xl border border-surface-container-high flex flex-col gap-4"
           >
             <h2 className="font-headline text-base font-bold text-on-surface">
-              Cadastrar Nova Categoria (RF04)
+              Cadastrar Nova Categoria
             </h2>
 
             <div>

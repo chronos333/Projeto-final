@@ -9,6 +9,7 @@ export const RelatoriosIAView: React.FC = () => {
     state,
     addRelatorio,
     activeProfitItem,
+    canEditFinancial,
   } = useApp();
 
   // Relatório selecionado para exibição ativa
@@ -89,7 +90,7 @@ export const RelatoriosIAView: React.FC = () => {
             Relatórios Inteligentes com IA
           </h1>
           <p className="text-xs text-on-surface-variant max-w-3xl">
-            Análise causal automática de receitas, despesas e variação de margem em linguagem simples e humana (RF13).
+            Análise causal automática de receitas, despesas e variação de margem em linguagem simples e humana.
           </p>
         </div>
 
@@ -107,16 +108,18 @@ export const RelatoriosIAView: React.FC = () => {
             <span>Imprimir / PDF</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsGerarModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary-container text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              auto_awesome
-            </span>
-            <span>Gerar Novo Relatório Comparativo</span>
-          </button>
+          {canEditFinancial && (
+            <button
+              type="button"
+              onClick={() => setIsGerarModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary-container text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                auto_awesome
+              </span>
+              <span>Gerar Novo Relatório Comparativo</span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -328,7 +331,7 @@ export const RelatoriosIAView: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-headline text-base text-on-surface font-bold">
-                      Comparativo Detalhado por Categoria (RF16)
+                      Comparativo Detalhado por Categoria
                     </h2>
                     <p className="text-xs text-on-surface-variant">
                       Anonimização LGPD: processamento restrito a categorias agregadas
@@ -593,7 +596,7 @@ export const RelatoriosIAView: React.FC = () => {
                   auto_awesome
                 </span>
                 <h2 className="font-headline text-base font-bold text-on-surface">
-                  Gerar Relatório Comparativo com IA (RF13)
+                  Gerar Relatório Comparativo com IA
                 </h2>
               </div>
               <button

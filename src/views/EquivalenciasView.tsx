@@ -11,6 +11,7 @@ export const EquivalenciasView: React.FC = () => {
     addItemEquivalencia,
     deleteItemEquivalencia,
     metricas,
+    canEditFinancial,
   } = useApp();
 
   const [catalogoTab, setCatalogoTab] = useState<'all' | 'standard' | 'custom'>('all');
@@ -64,9 +65,6 @@ export const EquivalenciasView: React.FC = () => {
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pt-2 pb-2">
         <div className="flex flex-col max-w-3xl">
           <div className="flex items-center gap-2 mb-2">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface-container-high text-primary font-bold tracking-wider uppercase">
-              RF09 • RF10 • RF11 • RF12
-            </span>
             <span className="font-mono text-xs text-on-surface-variant flex items-center gap-1.5 font-bold">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
               MOTOR DE TANGIBILIZAÇÃO
@@ -76,22 +74,24 @@ export const EquivalenciasView: React.FC = () => {
             Configurador de Equivalências do Mundo Real
           </h1>
           <p className="text-sm text-on-surface-variant mt-1">
-            Traduza o fluxo financeiro da sua empresa em objetos tangíveis e compreensíveis (RF09 - RF12).
+            Traduza o fluxo financeiro da sua empresa em objetos tangíveis e compreensíveis.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container text-xs font-bold hover:bg-primary transition-all shadow-md active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              add_circle
-            </span>
-            <span>Cadastrar Item Próprio da Empresa (RF11)</span>
-          </button>
-        </div>
+        {canEditFinancial && (
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container text-xs font-bold hover:bg-primary transition-all shadow-md active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                add_circle
+              </span>
+              <span>Cadastrar Item Próprio da Empresa</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* RF10: Active Equivalence Pair + Live Simulation Bento */}
@@ -141,7 +141,8 @@ export const EquivalenciasView: React.FC = () => {
                 id="select-expense-unit"
                 value={activeExpenseItem?.id || ''}
                 onChange={(e) => setConfigEquivalencia(e.target.value, 'DESPESA')}
-                className="w-full bg-surface-container-lowest text-on-surface text-xs px-3 py-2.5 rounded-lg border border-surface-container-high appearance-none cursor-pointer pr-10 focus:outline-none focus:ring-2 focus:ring-primary"
+                disabled={!canEditFinancial}
+                className="w-full bg-surface-container-lowest text-on-surface text-xs px-3 py-2.5 rounded-lg border border-surface-container-high appearance-none cursor-pointer pr-10 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {state.itensEquivalencia.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -201,7 +202,8 @@ export const EquivalenciasView: React.FC = () => {
                 id="select-profit-unit"
                 value={activeProfitItem?.id || ''}
                 onChange={(e) => setConfigEquivalencia(e.target.value, 'LUCRO')}
-                className="w-full bg-surface-container-lowest text-on-surface text-xs px-3 py-2.5 rounded-lg border border-surface-container-high appearance-none cursor-pointer pr-10 focus:outline-none focus:ring-2 focus:ring-primary"
+                disabled={!canEditFinancial}
+                className="w-full bg-surface-container-lowest text-on-surface text-xs px-3 py-2.5 rounded-lg border border-surface-container-high appearance-none cursor-pointer pr-10 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {state.itensEquivalencia.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -304,7 +306,7 @@ export const EquivalenciasView: React.FC = () => {
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Catálogo Padrão (RF09)
+              Catálogo Padrão
             </button>
             <button
               type="button"
@@ -315,7 +317,7 @@ export const EquivalenciasView: React.FC = () => {
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Personalizados da Empresa (RF11)
+              Personalizados da Empresa
             </button>
           </div>
 
@@ -447,7 +449,7 @@ export const EquivalenciasView: React.FC = () => {
           >
             <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
               <h2 className="font-headline text-base font-bold text-on-surface">
-                Novo Item de Equivalência Próprio (RF11)
+                Novo Item de Equivalência Próprio
               </h2>
               <button
                 type="button"

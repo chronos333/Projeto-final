@@ -8,10 +8,11 @@ import { ContasCategoriasView } from './views/ContasCategoriasView';
 import { EquivalenciasView } from './views/EquivalenciasView';
 import { RelatoriosIAView } from './views/RelatoriosIAView';
 import { AcessibilidadeConfigView } from './views/AcessibilidadeConfigView';
+import { UsuariosView } from './views/UsuariosView';
 import { AuthView } from './views/AuthView';
 
 export const AppContent: React.FC = () => {
-  const { currentView, isAuthenticated } = useApp();
+  const { currentView, isAuthenticated, isAdmin } = useApp();
 
   if (!isAuthenticated) {
     return (
@@ -36,6 +37,7 @@ export const AppContent: React.FC = () => {
           {currentView === 'contas-e-categorias' && <ContasCategoriasView />}
           {currentView === 'equivalencias' && <EquivalenciasView />}
           {currentView === 'relatorios-ia' && <RelatoriosIAView />}
+          {currentView === 'usuarios' && isAdmin && <UsuariosView />}
           {currentView === 'acessibilidade-e-configuracoes' && <AcessibilidadeConfigView />}
           {currentView === 'login-e-registro' && <AuthView />}
         </main>
