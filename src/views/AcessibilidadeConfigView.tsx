@@ -113,7 +113,8 @@ export const AcessibilidadeConfigView: React.FC = () => {
             </h2>
             <p className="text-xs text-on-surface-variant mt-1">
               Novas senhas de usuários são protegidas com PBKDF2 e salt individual. A sessão é encerrada após{' '}
-              {AUTH_SESSION_TIMEOUT_MINUTES} minutos sem atividade.
+              {AUTH_SESSION_TIMEOUT_MINUTES} minutos sem atividade. O acesso às áreas financeiras também exige
+              aprovação de um administrador para perfis não administrativos.
             </p>
           </div>
         </div>

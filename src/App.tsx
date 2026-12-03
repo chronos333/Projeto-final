@@ -10,9 +10,10 @@ import { RelatoriosIAView } from './views/RelatoriosIAView';
 import { AcessibilidadeConfigView } from './views/AcessibilidadeConfigView';
 import { UsuariosView } from './views/UsuariosView';
 import { AuthView } from './views/AuthView';
+import { AcessoDadosSensiveisView } from './views/AcessoDadosSensiveisView';
 
 export const AppContent: React.FC = () => {
-  const { currentView, isAuthenticated, isAdmin } = useApp();
+  const { currentView, isAuthenticated, isAdmin, hasSensitiveAccess } = useApp();
 
   if (!isAuthenticated) {
     return (
@@ -20,6 +21,10 @@ export const AppContent: React.FC = () => {
         <AuthView />
       </div>
     );
+  }
+
+  if (!isAdmin && !hasSensitiveAccess) {
+    return <AcessoDadosSensiveisView />;
   }
 
   return (

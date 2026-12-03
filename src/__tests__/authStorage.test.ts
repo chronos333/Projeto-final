@@ -8,6 +8,8 @@ import {
   loadAppState,
   loadAuthSession,
   registerAccount,
+  requestSensitiveDataAccess,
+  decideSensitiveDataAccess,
   saveAppState,
   saveAuthSession,
   updateEmployeeAccount,
@@ -118,6 +120,38 @@ describe('Autenticação e isolamento das contas', () => {
       userId: 'usr_001',
       lastActivityAt: expect.any(Number),
     });
+  });
+
+  it('exige decisão de um administrador da mesma empresa para conceder acesso sensível', async () => {
+    const admin = await registerAccount({
+      nome: 'Administradora',
+      email: 'admin@segura.com',
+      senha: 'senha-forte-123',
+      nomeEmpresa: 'Empresa Segura',
+      cnpj: '00.000.000/0001-05',
+      regimeTributario: 'MEI',
+    });
+    const employee = await createEmployeeAccount(admin, {
+      nome: 'Pessoa Financeira',
+      email: 'financeiro@segura.com',
+      senha: 'senha-forte-456',
+      papel: 'FINANCEIRO',
+    });
+    const employeeAccount = (await authenticateAccount(employee.email, 'senha-forte-456'))!;
+    const companyState = loadAppState(admin.id, admin);
+    const request = requestSensitiveDataAccess(companyState, employeeAccount);
+
+    expect(request.solicitacoesAcessoSensivel[0].status).toBe('PENDENTE');
+    expect(requestSensitiveDataAccess(request, employeeAccount)).toBe(request);
+    expect(() => decideSensitiveDataAccess(request, employeeAccount, employee.id, true)).toThrow('Acesso negado');
+
+    const approved = decideSensitiveDataAccess(request, admin, employee.id, true);
+    expect(approved.solicitacoesAcessoSensivel[0].status).toBe('APROVADO');
+
+    const revoked = decideSensitiveDataAccess(approved, admin, employee.id, false);
+    expect(revoked.solicitacoesAcessoSensivel[0].status).toBe('NEGADO');
+    expect(requestSensitiveDataAccess(revoked, employeeAccount).solicitacoesAcessoSensivel[0].status)
+      .toBe('PENDENTE');
   });
 
   it('exige senha com pelo menos oito caracteres para novas contas', async () => {

@@ -9,6 +9,7 @@ import {
   ConfigEquivalencia,
   RelatorioIA,
   MetricasFinanceiras,
+  SolicitacaoAcessoSensivel,
 } from '../types';
 
 const STORAGE_KEY = 'finance_tangivel_v1_store';
@@ -72,6 +73,7 @@ export interface AppState {
   configsEquivalencia: ConfigEquivalencia[];
   relatorios: RelatorioIA[];
   metaLucroUnidades: number;
+  solicitacoesAcessoSensivel: SolicitacaoAcessoSensivel[];
 }
 
 export const SEED_DATA: AppState = {
@@ -218,6 +220,7 @@ export const SEED_DATA: AppState = {
     },
   ],
   metaLucroUnidades: 15, // 15 Notebooks de meta mensal
+  solicitacoesAcessoSensivel: [],
   lancamentos: [
     {
       id: 'lanc_01',
@@ -455,7 +458,7 @@ export const SEED_DATA: AppState = {
   ],
 };
 
-function getCompanyStorageKey(empresaId: string): string {
+export function getCompanyStorageKey(empresaId: string): string {
   return `${STORAGE_KEY}_emp_${empresaId}`;
 }
 
@@ -642,6 +645,7 @@ function createEmptyAppState(account?: AuthAccount): AppState {
     configsEquivalencia: [],
     relatorios: [],
     metaLucroUnidades: 0,
+    solicitacoesAcessoSensivel: [],
   };
 }
 
@@ -1003,6 +1007,77 @@ export function saveAuthSession(userId: string | null, now = Date.now()): void {
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
   }
   else localStorage.removeItem(AUTH_SESSION_KEY);
+}
+
+export function requestSensitiveDataAccess(
+  state: AppState,
+  requester: AuthAccount
+): AppState {
+  const account = getAuthAccounts().find((entry) => entry.id === requester.id);
+  if (!account || account.empresaId !== state.empresa.id) {
+    throw new Error('Acesso negado: conta não pertence a esta empresa.');
+  }
+  if (account.papel === 'ADMIN') {
+    throw new Error('Administradores já possuem acesso aos dados sensíveis.');
+  }
+
+  const requests = state.solicitacoesAcessoSensivel ?? [];
+  const existing = requests.find((entry) => entry.userId === account.id);
+  if (existing?.status === 'PENDENTE' || existing?.status === 'APROVADO') return state;
+
+  const request: SolicitacaoAcessoSensivel = {
+    userId: account.id,
+    nome: account.nome,
+    email: account.email,
+    papel: account.papel,
+    status: 'PENDENTE',
+    solicitadoEm: new Date().toISOString(),
+  };
+  return {
+    ...state,
+    solicitacoesAcessoSensivel: [...requests.filter((entry) => entry.userId !== account.id), request],
+  };
+}
+
+export function decideSensitiveDataAccess(
+  state: AppState,
+  actor: AuthAccount,
+  targetUserId: string,
+  approved: boolean
+): AppState {
+  const currentActor = getAuthAccounts().find((entry) => entry.id === actor.id);
+  if (!currentActor || currentActor.papel !== 'ADMIN' || currentActor.empresaId !== state.empresa.id) {
+    throw new Error('Acesso negado: somente um administrador da empresa pode decidir solicitações.');
+  }
+  if (targetUserId === currentActor.id) {
+    throw new Error('Administradores já possuem acesso aos dados sensíveis.');
+  }
+
+  const target = getAuthAccounts().find((entry) => entry.id === targetUserId);
+  if (!target || target.empresaId !== currentActor.empresaId) {
+    throw new Error('Acesso negado: usuário não pertence a esta empresa.');
+  }
+
+  const requests = state.solicitacoesAcessoSensivel ?? [];
+  const request = requests.find((entry) => entry.userId === targetUserId);
+  const canDecide = request?.status === 'PENDENTE' || (!approved && request?.status === 'APROVADO');
+  if (!request || !canDecide) {
+    throw new Error('Não há uma solicitação pendente ou autorização ativa para este usuário.');
+  }
+
+  return {
+    ...state,
+    solicitacoesAcessoSensivel: requests.map((entry) =>
+      entry.userId === targetUserId
+        ? {
+            ...entry,
+            status: approved ? 'APROVADO' : 'NEGADO',
+            decididoEm: new Date().toISOString(),
+            decididoPor: currentActor.id,
+          }
+        : entry
+    ),
+  };
 }
 
 export interface SaudeFinanceira {

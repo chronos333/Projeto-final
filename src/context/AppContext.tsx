@@ -18,6 +18,9 @@ import {
   AccountRegistrationDetails,
   CompanyUserSummary,
   AUTH_SESSION_TIMEOUT_MS,
+  getCompanyStorageKey,
+  requestSensitiveDataAccess,
+  decideSensitiveDataAccess,
 } from '../services/storage';
 import {
   Tema,
@@ -30,6 +33,7 @@ import {
   RelatorioIA,
   Empresa,
   MetricasFinanceiras,
+  SolicitacaoAcessoSensivel,
 } from '../types';
 
 export type ViewPath =
@@ -48,6 +52,10 @@ interface AppContextType {
   setCurrentView: (v: ViewPath) => void;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  hasSensitiveAccess: boolean;
+  sensitiveAccessRequest: SolicitacaoAcessoSensivel | null;
+  requestSensitiveAccess: () => void;
+  decideSensitiveAccess: (userId: string, approved: boolean) => void;
   canEditFinancial: boolean;
   isReadOnly: boolean;
   login: (email: string, senha: string) => Promise<boolean>;
@@ -104,7 +112,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [companyUsers, setCompanyUsers] = useState<CompanyUserSummary[]>([]);
 
   const isAdmin = state.usuario.papel === 'ADMIN';
-  const canEditFinancial = state.usuario.papel === 'ADMIN' || state.usuario.papel === 'FINANCEIRO';
+  const sensitiveAccessRequest = (state.solicitacoesAcessoSensivel ?? [])
+    .find((request) => request.userId === authenticatedUserId) ?? null;
+  const hasSensitiveAccess = isAdmin || sensitiveAccessRequest?.status === 'APROVADO';
+  const canEditFinancial = hasSensitiveAccess && (isAdmin || state.usuario.papel === 'FINANCEIRO');
   const isReadOnly = state.usuario.papel === 'LEITOR';
 
   const setCurrentView = useCallback(
@@ -181,12 +192,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentViewState('painel-geral');
       }
     };
+    const syncCompanyState = (event: StorageEvent) => {
+      if (event.key !== getCompanyStorageKey(state.empresa.id)) return;
+      const account = getAuthAccounts().find((entry) => entry.id === authenticatedUserId);
+      if (account) setState(loadAppState(authenticatedUserId, account));
+    };
     const timer = window.setInterval(checkSession, Math.min(30_000, AUTH_SESSION_TIMEOUT_MS / 10));
 
     window.addEventListener('pointerdown', recordActivity, { passive: true });
     window.addEventListener('keydown', recordActivity);
     window.addEventListener('touchstart', recordActivity, { passive: true });
     window.addEventListener('scroll', recordActivity, { passive: true });
+    window.addEventListener('storage', syncCompanyState);
 
     return () => {
       window.clearInterval(timer);
@@ -194,8 +211,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.removeEventListener('keydown', recordActivity);
       window.removeEventListener('touchstart', recordActivity);
       window.removeEventListener('scroll', recordActivity);
+      window.removeEventListener('storage', syncCompanyState);
     };
-  }, [authenticatedUserId]);
+  }, [authenticatedUserId, state.empresa.id]);
 
   // Aplica classes de acessibilidade no elemento <html> (RF15, RNF01)
   useEffect(() => {
@@ -486,16 +504,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<CompanyUserSummary> => {
     const actor = getActorAccount();
     const updated = await updateEmployeeAccount(actor, targetUserId, updates);
-    if (targetUserId === actor.id) {
-      setState((prev) => ({
-        ...prev,
-        usuario: {
-          ...prev.usuario,
-          nome: updated.nome,
-          email: updated.email,
-        },
-      }));
-    }
+    setState((prev) => ({
+      ...prev,
+      usuario: targetUserId === actor.id
+        ? { ...prev.usuario, nome: updated.nome, email: updated.email }
+        : prev.usuario,
+      solicitacoesAcessoSensivel: (prev.solicitacoesAcessoSensivel ?? []).map((request) =>
+        request.userId === targetUserId
+          ? { ...request, nome: updated.nome, email: updated.email, papel: updated.papel }
+          : request
+      ),
+    }));
     refreshCompanyUsers();
     return updated;
   };
@@ -503,7 +522,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteEmployee = (targetUserId: string): void => {
     const actor = getActorAccount();
     deleteEmployeeAccount(actor, targetUserId);
+    setState((prev) => ({
+      ...prev,
+      solicitacoesAcessoSensivel: (prev.solicitacoesAcessoSensivel ?? [])
+        .filter((request) => request.userId !== targetUserId),
+    }));
     refreshCompanyUsers();
+  };
+
+  const requestSensitiveAccess = (): void => {
+    if (!authenticatedUserId) {
+      throw new Error('Entre na sua conta antes de solicitar acesso.');
+    }
+    const requester = getAuthAccounts().find((account) => account.id === authenticatedUserId);
+    if (!requester) {
+      throw new Error('Não foi possível localizar a conta autenticada.');
+    }
+    setState(requestSensitiveDataAccess(state, requester));
+  };
+
+  const decideSensitiveAccess = (userId: string, approved: boolean): void => {
+    const actor = getActorAccount();
+    setState(decideSensitiveDataAccess(state, actor, userId, approved));
   };
 
   return (
@@ -514,6 +554,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentView,
         isAuthenticated: authenticatedUserId !== null,
         isAdmin,
+        hasSensitiveAccess,
+        sensitiveAccessRequest,
+        requestSensitiveAccess,
+        decideSensitiveAccess,
         canEditFinancial,
         isReadOnly,
         login,

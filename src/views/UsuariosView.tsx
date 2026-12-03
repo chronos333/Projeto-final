@@ -36,6 +36,7 @@ export const UsuariosView: React.FC = () => {
     createEmployee,
     updateEmployee,
     deleteEmployee,
+    decideSensitiveAccess,
   } = useApp();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -136,6 +137,23 @@ export const UsuariosView: React.FC = () => {
   const totalAdmins = companyUsers.filter((u) => u.papel === 'ADMIN').length;
   const totalFinanceiro = companyUsers.filter((u) => u.papel === 'FINANCEIRO').length;
   const totalLeitores = companyUsers.filter((u) => u.papel === 'LEITOR').length;
+  const accessRequests = (state.solicitacoesAcessoSensivel ?? [])
+    .filter((request) => request.status === 'PENDENTE' || request.status === 'APROVADO');
+
+  const handleAccessDecision = (userId: string, approved: boolean) => {
+    try {
+      decideSensitiveAccess(userId, approved);
+      setFeedback({
+        type: 'success',
+        text: approved ? 'Acesso aos dados sensíveis autorizado.' : 'A solicitação foi negada ou o acesso revogado.',
+      });
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Não foi possível atualizar a autorização.',
+      });
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -187,6 +205,72 @@ export const UsuariosView: React.FC = () => {
           </button>
         </div>
       )}
+
+      <section className="bg-surface-container-low rounded-2xl border border-surface-container-high p-5 flex flex-col gap-4">
+        <div>
+          <h2 className="font-headline text-base font-bold text-on-surface">Autorizações de dados sensíveis</h2>
+          <p className="text-xs text-on-surface-variant mt-1">
+            Aprove somente quem precisa ver painel, lançamentos, contas, equivalências e relatórios. Os pedidos ficam
+            neste navegador e não enviam notificações.
+          </p>
+        </div>
+        {accessRequests.length === 0 ? (
+          <p className="text-sm text-on-surface-variant rounded-xl bg-surface-container p-4">
+            Não há solicitações pendentes nem acessos concedidos para revisar.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {accessRequests.map((request) => (
+              <div
+                key={request.userId}
+                className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-xl border border-surface-container-high bg-surface-container p-4"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-on-surface">{request.nome}</p>
+                  <p className="text-xs text-on-surface-variant break-all">
+                    {request.email} · {ROLE_META[request.papel].label}
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant mt-1">
+                    Pedido em {new Date(request.solicitadoEm).toLocaleString('pt-BR')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {request.status === 'PENDENTE' ? (
+                    <>
+                      <span className="text-xs font-semibold text-tertiary mr-2">Aguardando decisão</span>
+                      <button
+                        type="button"
+                        onClick={() => handleAccessDecision(request.userId, false)}
+                        className="px-3 py-2 rounded-lg border border-error/50 text-error text-xs font-semibold hover:bg-error/10 focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        Negar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAccessDecision(request.userId, true)}
+                        className="px-3 py-2 rounded-lg bg-primary-container text-on-primary-container text-xs font-bold hover:bg-primary focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        Aprovar acesso
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-xs font-semibold text-primary mr-2">Acesso autorizado</span>
+                      <button
+                        type="button"
+                        onClick={() => handleAccessDecision(request.userId, false)}
+                        className="px-3 py-2 rounded-lg border border-error/50 text-error text-xs font-semibold hover:bg-error/10 focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        Revogar acesso
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Cards de Resumo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

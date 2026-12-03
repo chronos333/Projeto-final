@@ -4,6 +4,18 @@ export type TipoConta = 'CAIXA' | 'BANCO' | 'CARTAO';
 export type TipoCategoria = 'RECEITA' | 'DESPESA';
 export type TipoLancamento = 'RECEITA' | 'DESPESA';
 export type RegimeTributario = 'MEI' | 'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO';
+export type StatusSolicitacaoAcesso = 'PENDENTE' | 'APROVADO' | 'NEGADO';
+
+export interface SolicitacaoAcessoSensivel {
+  userId: string;
+  nome: string;
+  email: string;
+  papel: PapelUsuario;
+  status: StatusSolicitacaoAcesso;
+  solicitadoEm: string;
+  decididoEm?: string;
+  decididoPor?: string;
+}
 
 export interface Empresa {
   id: string;
