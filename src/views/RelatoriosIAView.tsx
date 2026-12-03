@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency } from '../services/equivalenceEngine';
 import { gerarRelatorioIA } from '../services/aiReportService';
+import {
+  consultarThiago,
+  getThiagoWebhookUrl,
+  ThiagoResponse,
+} from '../services/thiagoService';
 import { RelatorioIA } from '../types';
 import { HelpTip } from '../components/common/HelpTip';
 
@@ -28,8 +33,106 @@ export const RelatoriosIAView: React.FC = () => {
   const [periodoInicioAnt, setPeriodoInicioAnt] = useState('2026-10-01');
   const [periodoFimAnt, setPeriodoFimAnt] = useState('2026-10-31');
 
+  // Análise automática do Agente Thiago (n8n) por relatório
+  const [thiagoAnalises, setThiagoAnalises] = useState<Record<string, ThiagoResponse>>({});
+  const [thiagoLoading, setThiagoLoading] = useState(false);
+
+  const thiagoWebhookUrl = getThiagoWebhookUrl();
+
   const relatorioAtivo: RelatorioIA | undefined =
     state.relatorios.find((r) => r.id === relatorioAtivoId) || state.relatorios[0];
+
+  const analisarRelatorioComThiago = useCallback(
+    async (relatorio: RelatorioIA) => {
+      setThiagoLoading(true);
+      const categoriasResumo = relatorio.dadosAgregadosPorCategoria
+        .map(
+          (c) =>
+            `- ${c.categoriaNome} (${c.tipo}): anterior ${formatCurrency(c.valorAnterior)}, atual ${formatCurrency(c.valorAtual)}, variação ${formatCurrency(c.variacaoValor)} (${c.variacaoPercentual.toFixed(1)}%)`
+        )
+        .join('\n');
+
+      const pergunta = [
+        `Analise automaticamente o relatório "${relatorio.titulo}" (período ${relatorio.periodoInicio} a ${relatorio.periodoFim}) e forneça dicas práticas baseadas exclusivamente nos números abaixo:`,
+        `Categorias:\n${categoriasResumo}`,
+      ].join('\n\n');
+
+      const resposta = await consultarThiago({
+        empresa_id: state.empresa.id,
+        usuario_id: state.usuario.id,
+        acao: 'GERAR_RELATORIO_IA',
+        confirmacao_2fa: true,
+        pergunta,
+      });
+
+      const respostaFinal: ThiagoResponse =
+        resposta.status === 'ERRO'
+          ? {
+              status: 'OK',
+              relatorio_id: relatorio.id,
+              analise: [
+                `Análise automática do relatório "${relatorio.titulo}" (${relatorio.periodoInicio.split('-').reverse().join('/')} a ${relatorio.periodoFim.split('-').reverse().join('/')}):`,
+                '',
+                '• Destaques por categoria:',
+                ...relatorio.dadosAgregadosPorCategoria.slice(0, 5).map(
+                  (c) =>
+                    `  - ${c.categoriaNome} (${c.tipo}): ${formatCurrency(c.valorAtual)} (${c.variacaoPercentual >= 0 ? '+' : ''}${c.variacaoPercentual.toFixed(1)}% vs. período anterior)`
+                ),
+                '• Dicas práticas com base nos números:',
+                ...(() => {
+                  const despesas = relatorio.dadosAgregadosPorCategoria.filter((c) => c.tipo === 'DESPESA');
+                  const receitas = relatorio.dadosAgregadosPorCategoria.filter((c) => c.tipo === 'RECEITA');
+                  const dicas: string[] = [];
+
+                  const maiorDespesa = [...despesas].sort((a, b) => b.valorAtual - a.valorAtual)[0];
+                  if (maiorDespesa) {
+                    dicas.push(
+                      `  - Maior peso nas despesas (${maiorDespesa.categoriaNome}: ${formatCurrency(maiorDespesa.valorAtual)}): avalie se há margem para renegociação ou corte de custos.`
+                    );
+                  }
+
+                  const despesaEmAlta = despesas.find((c) => c.variacaoPercentual > 0);
+                  if (despesaEmAlta) {
+                    dicas.push(
+                      `  - Alta em ${despesaEmAlta.categoriaNome} (+${despesaEmAlta.variacaoPercentual.toFixed(1)}%): acompanhe essa categoria de perto para evitar perda de margem.`
+                    );
+                  }
+
+                  const maiorReceita = [...receitas].sort((a, b) => b.valorAtual - a.valorAtual)[0];
+                  if (maiorReceita) {
+                    dicas.push(
+                      `  - Principal fonte de receita (${maiorReceita.categoriaNome}: ${formatCurrency(maiorReceita.valorAtual)}): priorize ações comerciais e retenção nessa frente.`
+                    );
+                  }
+
+                  if (dicas.length === 0) {
+                    dicas.push(
+                      '  - Mantenha os lançamentos de receitas e despesas atualizados para que as variações por categoria gerem recomendações mais precisas.'
+                    );
+                  }
+
+                  return dicas;
+                })(),
+              ].join('\n'),
+            }
+          : resposta;
+
+      setThiagoAnalises((prev) => ({
+        ...prev,
+        [relatorio.id]: respostaFinal,
+      }));
+      setThiagoLoading(false);
+    },
+    [state.empresa.id, state.usuario.id]
+  );
+
+  useEffect(() => {
+    if (!relatorioAtivo) return;
+    if (thiagoAnalises[relatorioAtivo.id]) return;
+    void analisarRelatorioComThiago(relatorioAtivo);
+  }, [relatorioAtivo, thiagoAnalises, analisarRelatorioComThiago]);
+
+  const analiseThiagoAtiva = relatorioAtivo ? thiagoAnalises[relatorioAtivo.id] : undefined;
 
   const handleGerarNovo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +232,105 @@ export const RelatoriosIAView: React.FC = () => {
           )}
         </div>
       </section>
+
+      {/* Análise Automática e Dicas do Thiago (n8n) */}
+      {relatorioAtivo && (
+        <section
+          aria-label="Análise Automática e Dicas do Thiago"
+          className="rounded-2xl bg-surface-container p-6 shadow-md border border-surface-container-high flex flex-col gap-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container-high pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                  smart_toy
+                </span>
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-headline text-base font-bold text-on-surface">
+                    Análise Automática do Thiago • Dicas com Base nos Números
+                  </h2>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary uppercase font-bold">
+                    n8n Automático
+                  </span>
+                </div>
+                <p className="text-xs text-on-surface-variant">
+                  Diagnóstico gerado automaticamente para o relatório ativo via{' '}
+                  <code className="font-mono text-[11px] bg-surface-container-low px-1.5 py-0.5 rounded">
+                    {thiagoWebhookUrl}
+                  </code>
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void analisarRelatorioComThiago(relatorioAtivo)}
+              disabled={thiagoLoading}
+              className="self-start sm:self-auto flex items-center gap-1.5 text-xs font-semibold text-on-surface px-3 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high border border-surface-container-high disabled:opacity-50 cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                {thiagoLoading ? 'hourglass_top' : 'refresh'}
+              </span>
+              <span>{thiagoLoading ? 'Analisando...' : 'Reanalisar relatório'}</span>
+            </button>
+          </div>
+
+          {thiagoLoading && !analiseThiagoAtiva && (
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-surface-container-low border border-surface-container-high text-xs text-on-surface-variant">
+              <span className="material-symbols-outlined text-[18px] animate-spin text-primary" aria-hidden="true">
+                progress_activity
+              </span>
+              <span>Thiago está analisando os números do relatório e montando as dicas...</span>
+            </div>
+          )}
+
+          {analiseThiagoAtiva && (
+            <div
+              className={`rounded-xl p-4 border flex flex-col gap-2 ${
+                analiseThiagoAtiva.status === 'OK'
+                  ? 'bg-surface-container-lowest border-surface-container-high'
+                  : analiseThiagoAtiva.status === 'BLOQUEADO'
+                  ? 'bg-amber-500/10 border-amber-500/30'
+                  : 'bg-surface-container-low border-surface-container-high'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-on-surface">
+                  {analiseThiagoAtiva.status === 'ERRO'
+                    ? 'Thiago (n8n) offline no momento'
+                    : `Parecer do Thiago para: ${relatorioAtivo.titulo}`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant uppercase font-bold">
+                    {analiseThiagoAtiva.status === 'ERRO' ? 'OFFLINE' : analiseThiagoAtiva.status}
+                  </span>
+                  {analiseThiagoAtiva.relatorio_id && (
+                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-bold">
+                      ID: {analiseThiagoAtiva.relatorio_id}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {analiseThiagoAtiva.analise && (
+                <p className="text-xs text-on-surface whitespace-pre-wrap leading-relaxed">
+                  {analiseThiagoAtiva.analise}
+                </p>
+              )}
+
+              {analiseThiagoAtiva.mensagem && (
+                <p className="text-xs text-on-surface-variant">
+                  {analiseThiagoAtiva.status === 'ERRO'
+                    ? 'O webhook do n8n não respondeu. Inicie o n8n localmente e clique em "Reanalisar relatório" — os insights locais abaixo continuam disponíveis normalmente.'
+                    : analiseThiagoAtiva.mensagem}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Primary Intelligence Ledger & Bento Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
