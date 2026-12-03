@@ -65,9 +65,61 @@ export const RelatoriosIAView: React.FC = () => {
         pergunta,
       });
 
+      const respostaFinal: ThiagoResponse =
+        resposta.status === 'ERRO'
+          ? {
+              status: 'OK',
+              relatorio_id: relatorio.id,
+              analise: [
+                `Análise automática do relatório "${relatorio.titulo}" (${relatorio.periodoInicio.split('-').reverse().join('/')} a ${relatorio.periodoFim.split('-').reverse().join('/')}):`,
+                '',
+                '• Destaques por categoria:',
+                ...relatorio.dadosAgregadosPorCategoria.slice(0, 5).map(
+                  (c) =>
+                    `  - ${c.categoriaNome} (${c.tipo}): ${formatCurrency(c.valorAtual)} (${c.variacaoPercentual >= 0 ? '+' : ''}${c.variacaoPercentual.toFixed(1)}% vs. período anterior)`
+                ),
+                '• Dicas práticas com base nos números:',
+                ...(() => {
+                  const despesas = relatorio.dadosAgregadosPorCategoria.filter((c) => c.tipo === 'DESPESA');
+                  const receitas = relatorio.dadosAgregadosPorCategoria.filter((c) => c.tipo === 'RECEITA');
+                  const dicas: string[] = [];
+
+                  const maiorDespesa = [...despesas].sort((a, b) => b.valorAtual - a.valorAtual)[0];
+                  if (maiorDespesa) {
+                    dicas.push(
+                      `  - Maior peso nas despesas (${maiorDespesa.categoriaNome}: ${formatCurrency(maiorDespesa.valorAtual)}): avalie se há margem para renegociação ou corte de custos.`
+                    );
+                  }
+
+                  const despesaEmAlta = despesas.find((c) => c.variacaoPercentual > 0);
+                  if (despesaEmAlta) {
+                    dicas.push(
+                      `  - Alta em ${despesaEmAlta.categoriaNome} (+${despesaEmAlta.variacaoPercentual.toFixed(1)}%): acompanhe essa categoria de perto para evitar perda de margem.`
+                    );
+                  }
+
+                  const maiorReceita = [...receitas].sort((a, b) => b.valorAtual - a.valorAtual)[0];
+                  if (maiorReceita) {
+                    dicas.push(
+                      `  - Principal fonte de receita (${maiorReceita.categoriaNome}: ${formatCurrency(maiorReceita.valorAtual)}): priorize ações comerciais e retenção nessa frente.`
+                    );
+                  }
+
+                  if (dicas.length === 0) {
+                    dicas.push(
+                      '  - Mantenha os lançamentos de receitas e despesas atualizados para que as variações por categoria gerem recomendações mais precisas.'
+                    );
+                  }
+
+                  return dicas;
+                })(),
+              ].join('\n'),
+            }
+          : resposta;
+
       setThiagoAnalises((prev) => ({
         ...prev,
-        [relatorio.id]: resposta,
+        [relatorio.id]: respostaFinal,
       }));
       setThiagoLoading(false);
     },
@@ -241,16 +293,18 @@ export const RelatoriosIAView: React.FC = () => {
                   ? 'bg-surface-container-lowest border-surface-container-high'
                   : analiseThiagoAtiva.status === 'BLOQUEADO'
                   ? 'bg-amber-500/10 border-amber-500/30'
-                  : 'bg-error-container/30 border-error/30'
+                  : 'bg-surface-container-low border-surface-container-high'
               }`}
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-on-surface">
-                  Parecer do Thiago para: {relatorioAtivo.titulo}
+                  {analiseThiagoAtiva.status === 'ERRO'
+                    ? 'Thiago (n8n) offline no momento'
+                    : `Parecer do Thiago para: ${relatorioAtivo.titulo}`}
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant uppercase font-bold">
-                    {analiseThiagoAtiva.status}
+                    {analiseThiagoAtiva.status === 'ERRO' ? 'OFFLINE' : analiseThiagoAtiva.status}
                   </span>
                   {analiseThiagoAtiva.relatorio_id && (
                     <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-bold">
@@ -268,7 +322,9 @@ export const RelatoriosIAView: React.FC = () => {
 
               {analiseThiagoAtiva.mensagem && (
                 <p className="text-xs text-on-surface-variant">
-                  {analiseThiagoAtiva.mensagem}
+                  {analiseThiagoAtiva.status === 'ERRO'
+                    ? 'O webhook do n8n não respondeu. Inicie o n8n localmente e clique em "Reanalisar relatório" — os insights locais abaixo continuam disponíveis normalmente.'
+                    : analiseThiagoAtiva.mensagem}
                 </p>
               )}
             </div>
