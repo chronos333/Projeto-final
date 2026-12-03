@@ -1,4 +1,12 @@
-# Finance
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:065F46,100:10B981&section=header&text=Finance&fontSize=54&fontColor=ffffff&animation=fadeIn" alt="Cabeçalho animado verde do Finance"/>
+
+<div align="center">
+
+<img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&size=22&duration=3000&pause=1000&color=065F46&center=true&vCenter=true&width=800&lines=Organiza%C3%A7%C3%A3o+financeira+mais+clara;Receitas+%7C+Despesas+%7C+Relat%C3%B3rios;Acompanhe+o+neg%C3%B3cio+com+mais+clareza" alt="Texto animado sobre os recursos do Finance"/>
+
+</div>
+
+<h1 align="center">💹 Finance</h1>
 
 **Finance** é uma aplicação web de demonstração para organizar as movimentações financeiras de uma empresa. Ela reúne receitas, despesas, contas e categorias em um painel e também permite traduzir valores em unidades do cotidiano, como equipamentos ou itens cadastrados pela própria empresa.
 
@@ -113,3 +121,5 @@ supabase/
 ## Equipe do projeto
 
 Desenvolvido como projeto acadêmico do curso de Desenvolvimento de Sistemas do SENAI por Filipe A. Reis, Vinicius E. Pini e Pedro H. C. de Oliveira, com orientação do professor Diogo T. Barbosa.
+
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=140&color=0:10B981,100:065F46&section=footer" alt="Rodapé decorativo verde do Finance"/>
