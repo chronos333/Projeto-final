@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   authenticateAccount,
+  AUTH_SESSION_TIMEOUT_MS,
   createEmployeeAccount,
   deleteEmployeeAccount,
   listCompanyUsers,
   loadAppState,
+  loadAuthSession,
   registerAccount,
   saveAppState,
+  saveAuthSession,
   updateEmployeeAccount,
 } from '../services/storage';
 
@@ -25,13 +28,13 @@ beforeEach(() => {
 });
 
 describe('Autenticação e isolamento das contas', () => {
-  it('aceita somente as credenciais de demonstração corretas', () => {
-    expect(authenticateAccount('filipe@gmail.com', '123456')?.id).toBe('usr_001');
-    expect(authenticateAccount('filipe@gmail.com', 'senha-errada')).toBeNull();
+  it('aceita somente as credenciais de demonstração corretas', async () => {
+    expect((await authenticateAccount('filipe@gmail.com', '123456'))?.id).toBe('usr_001');
+    expect(await authenticateAccount('filipe@gmail.com', 'senha-errada')).toBeNull();
   });
 
-  it('mantém os dados de demonstração fora das contas cadastradas', () => {
-    const account = registerAccount({
+  it('mantém os dados de demonstração fora das contas cadastradas', async () => {
+    const account = await registerAccount({
       nome: 'Nova Pessoa',
       email: 'nova@example.com',
       senha: 'senha123',
@@ -49,19 +52,87 @@ describe('Autenticação e isolamento das contas', () => {
     expect(demoState.lancamentos.length).toBeGreaterThan(0);
   });
 
-  it('impede o cadastro de um e-mail já existente', () => {
-    expect(() => registerAccount({
+  it('impede o cadastro de um e-mail já existente', async () => {
+    await expect(registerAccount({
       nome: 'Outra Pessoa',
       email: 'FILIPE@GMAIL.COM',
       senha: 'senha123',
       nomeEmpresa: 'Outra Empresa',
       cnpj: '00.000.000/0001-01',
       regimeTributario: 'MEI',
-    })).toThrow('Este e-mail já possui uma conta');
+    })).rejects.toThrow('Este e-mail já possui uma conta');
   });
 
-  it('cria a conta inicial como ADMIN e permite CRUD completo de funcionários somente para ADMIN', () => {
-    const admin = registerAccount({
+  it('salva hashes PBKDF2 em vez de senhas em texto puro', async () => {
+    const account = await registerAccount({
+      nome: 'Pessoa Segura',
+      email: 'segura@example.com',
+      senha: 'senha-forte-123',
+      nomeEmpresa: 'Empresa Segura',
+      cnpj: '00.000.000/0001-02',
+      regimeTributario: 'MEI',
+    });
+    const savedAccounts = JSON.parse(storedValues.get('finance_tangivel_v1_accounts') || '[]');
+    const savedAccount = savedAccounts.find((entry: { id: string }) => entry.id === account.id);
+
+    expect(savedAccount.senha).toBeUndefined();
+    expect(savedAccount.senhaSalt).toMatch(/^[a-f0-9]{32}$/);
+    expect(savedAccount.senhaHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(await authenticateAccount('segura@example.com', 'senha-forte-123')).not.toBeNull();
+    expect(await authenticateAccount('segura@example.com', 'senha-incorreta')).toBeNull();
+  });
+
+  it('migra uma conta legada em texto puro para hash no primeiro login correto', async () => {
+    storedValues.set('finance_tangivel_v1_accounts', JSON.stringify([{
+      id: 'usr_legado',
+      empresaId: 'emp_legada',
+      nome: 'Conta Legada',
+      email: 'legado@example.com',
+      senha: 'senha-antiga',
+      papel: 'ADMIN',
+      nomeEmpresa: 'Empresa Legada',
+      cnpj: '00.000.000/0001-03',
+      regimeTributario: 'MEI',
+    }]));
+
+    expect(await authenticateAccount('legado@example.com', 'senha-antiga')).not.toBeNull();
+    const migratedAccount = JSON.parse(storedValues.get('finance_tangivel_v1_accounts') || '[]')[0];
+    expect(migratedAccount.senha).toBeUndefined();
+    expect(migratedAccount.senhaHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(migratedAccount.senhaSalt).toMatch(/^[a-f0-9]{32}$/);
+  });
+
+  it('expira sessões após 15 minutos sem atividade', () => {
+    const startedAt = 1_000_000;
+    saveAuthSession('usr_001', startedAt);
+
+    expect(loadAuthSession(startedAt + AUTH_SESSION_TIMEOUT_MS - 1)).toBe('usr_001');
+    expect(loadAuthSession(startedAt + AUTH_SESSION_TIMEOUT_MS)).toBeNull();
+  });
+
+  it('migra uma sessão existente sem desconectar o usuário', () => {
+    storedValues.set('finance_tangivel_v1_session', 'usr_001');
+
+    expect(loadAuthSession()).toBe('usr_001');
+    expect(JSON.parse(storedValues.get('finance_tangivel_v1_session') || '{}')).toMatchObject({
+      userId: 'usr_001',
+      lastActivityAt: expect.any(Number),
+    });
+  });
+
+  it('exige senha com pelo menos oito caracteres para novas contas', async () => {
+    await expect(registerAccount({
+      nome: 'Senha Curta',
+      email: 'curta@example.com',
+      senha: '1234567',
+      nomeEmpresa: 'Empresa',
+      cnpj: '00.000.000/0001-04',
+      regimeTributario: 'MEI',
+    })).rejects.toThrow('pelo menos 8 caracteres');
+  });
+
+  it('cria a conta inicial como ADMIN e permite CRUD completo de funcionários somente para ADMIN', async () => {
+    const admin = await registerAccount({
       nome: 'Dona Ana',
       email: 'ana@empresa.com',
       senha: 'password123',
@@ -72,14 +143,14 @@ describe('Autenticação e isolamento das contas', () => {
 
     expect(admin.papel).toBe('ADMIN');
 
-    const financeiroSummary = createEmployeeAccount(admin, {
+    const financeiroSummary = await createEmployeeAccount(admin, {
       nome: 'Carlos Financeiro',
       email: 'carlos@empresa.com',
       senha: 'password123',
       papel: 'FINANCEIRO',
     });
 
-    const leitorSummary = createEmployeeAccount(admin, {
+    const leitorSummary = await createEmployeeAccount(admin, {
       nome: 'Beatriz Leitora',
       email: 'beatriz@empresa.com',
       senha: 'password123',
@@ -91,20 +162,23 @@ describe('Autenticação e isolamento das contas', () => {
     expect(list.map((u) => u.papel)).toEqual(['ADMIN', 'FINANCEIRO', 'LEITOR']);
 
     // Atualiza papel de LEITOR para FINANCEIRO pelo ADMIN
-    const updated = updateEmployeeAccount(admin, leitorSummary.id, {
+    const updated = await updateEmployeeAccount(admin, leitorSummary.id, {
       nome: 'Beatriz Promovida',
       papel: 'FINANCEIRO',
+      senha: 'senha-nova-456',
     });
     expect(updated.nome).toBe('Beatriz Promovida');
     expect(updated.papel).toBe('FINANCEIRO');
+    expect(await authenticateAccount('beatriz@empresa.com', 'password123')).toBeNull();
+    expect(await authenticateAccount('beatriz@empresa.com', 'senha-nova-456')).not.toBeNull();
 
     // Exclui funcionário pelo ADMIN
     deleteEmployeeAccount(admin, financeiroSummary.id);
     expect(listCompanyUsers(admin.empresaId, admin.papel)).toHaveLength(2);
   });
 
-  it('compartilha os dados financeiros entre usuários da mesma empresa mantendo o papel individual', () => {
-    const admin = registerAccount({
+  it('compartilha os dados financeiros entre usuários da mesma empresa mantendo o papel individual', async () => {
+    const admin = await registerAccount({
       nome: 'Dona Ana',
       email: 'ana@empresa.com',
       senha: 'password123',
@@ -113,7 +187,7 @@ describe('Autenticação e isolamento das contas', () => {
       regimeTributario: 'SIMPLES_NACIONAL',
     });
 
-    createEmployeeAccount(admin, {
+    await createEmployeeAccount(admin, {
       nome: 'Carlos Financeiro',
       email: 'carlos@empresa.com',
       senha: 'password123',
@@ -131,7 +205,7 @@ describe('Autenticação e isolamento das contas', () => {
     });
     saveAppState(adminState, admin.id);
 
-    const employeeAccount = authenticateAccount('carlos@empresa.com', 'password123');
+    const employeeAccount = await authenticateAccount('carlos@empresa.com', 'password123');
     expect(employeeAccount).not.toBeNull();
 
     const employeeState = loadAppState(employeeAccount!.id, employeeAccount!);
@@ -142,8 +216,8 @@ describe('Autenticação e isolamento das contas', () => {
     expect(employeeState.usuario.email).toBe('carlos@empresa.com');
   });
 
-  it('salva e restaura as novas preferências pessoais de acessibilidade', () => {
-    const account = registerAccount({
+  it('salva e restaura as novas preferências pessoais de acessibilidade', async () => {
+    const account = await registerAccount({
       nome: 'Pessoa Acessível',
       email: 'acessibilidade@empresa.com',
       senha: 'password123',
@@ -170,8 +244,8 @@ describe('Autenticação e isolamento das contas', () => {
     });
   });
 
-  it('bloqueia listagem, criação, edição e exclusão de contas por não administradores e entre empresas', () => {
-    const adminA = registerAccount({
+  it('bloqueia listagem, criação, edição e exclusão de contas por não administradores e entre empresas', async () => {
+    const adminA = await registerAccount({
       nome: 'Admin A',
       email: 'admina@empresa.com',
       senha: 'password123',
@@ -180,7 +254,7 @@ describe('Autenticação e isolamento das contas', () => {
       regimeTributario: 'MEI',
     });
 
-    const adminB = registerAccount({
+    const adminB = await registerAccount({
       nome: 'Admin B',
       email: 'adminb@empresa.com',
       senha: 'password123',
@@ -189,56 +263,56 @@ describe('Autenticação e isolamento das contas', () => {
       regimeTributario: 'MEI',
     });
 
-    const financeiroSummary = createEmployeeAccount(adminA, {
+    const financeiroSummary = await createEmployeeAccount(adminA, {
       nome: 'Func Fin',
       email: 'fin@empresa.com',
       senha: 'password123',
       papel: 'FINANCEIRO',
     });
 
-    const leitorSummary = createEmployeeAccount(adminA, {
+    const leitorSummary = await createEmployeeAccount(adminA, {
       nome: 'Func Leitor',
       email: 'leitor@empresa.com',
       senha: 'password123',
       papel: 'LEITOR',
     });
 
-    const financeiroAccount = authenticateAccount('fin@empresa.com', 'password123')!;
-    const leitorAccount = authenticateAccount('leitor@empresa.com', 'password123')!;
+    const financeiroAccount = (await authenticateAccount('fin@empresa.com', 'password123'))!;
+    const leitorAccount = (await authenticateAccount('leitor@empresa.com', 'password123'))!;
 
     expect(() => listCompanyUsers(adminA.empresaId, 'FINANCEIRO')).toThrow('Acesso negado');
     expect(() => listCompanyUsers(adminA.empresaId, 'LEITOR')).toThrow('Acesso negado');
 
-    expect(() =>
+    await expect(
       createEmployeeAccount(financeiroAccount, {
         nome: 'Tentativa',
         email: 'tentativa@empresa.com',
         senha: 'password123',
         papel: 'ADMIN',
       })
-    ).toThrow('Acesso negado');
+    ).rejects.toThrow('Acesso negado');
 
-    expect(() =>
+    await expect(
       updateEmployeeAccount(leitorAccount, leitorSummary.id, { papel: 'ADMIN' })
-    ).toThrow('Acesso negado');
+    ).rejects.toThrow('Acesso negado');
 
     expect(() =>
       deleteEmployeeAccount(financeiroAccount, leitorSummary.id)
     ).toThrow('Acesso negado');
 
     // Admin B não pode alterar ou excluir funcionário da Empresa A
-    expect(() =>
+    await expect(
       updateEmployeeAccount(adminB, financeiroSummary.id, { papel: 'LEITOR' })
-    ).toThrow('própria empresa');
+    ).rejects.toThrow('própria empresa');
 
     expect(() =>
       deleteEmployeeAccount(adminB, financeiroSummary.id)
     ).toThrow('própria empresa');
 
     // Admin A não pode rebaixar ou excluir a si mesmo
-    expect(() =>
+    await expect(
       updateEmployeeAccount(adminA, adminA.id, { papel: 'LEITOR' })
-    ).toThrow('próprio perfil de administrador');
+    ).rejects.toThrow('próprio perfil de administrador');
 
     expect(() =>
       deleteEmployeeAccount(adminA, adminA.id)

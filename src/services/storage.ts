@@ -15,14 +15,28 @@ const STORAGE_KEY = 'finance_tangivel_v1_store';
 const AUTH_ACCOUNTS_KEY = 'finance_tangivel_v1_accounts';
 const AUTH_SESSION_KEY = 'finance_tangivel_v1_session';
 const DEMO_USER_ID = 'usr_001';
+const PASSWORD_HASH_ITERATIONS = 600_000;
+export const AUTH_SESSION_TIMEOUT_MINUTES = 15;
+export const AUTH_SESSION_TIMEOUT_MS = AUTH_SESSION_TIMEOUT_MINUTES * 60 * 1000;
 
 export interface AuthAccount {
   id: string;
   empresaId: string;
   nome: string;
   email: string;
-  senha: string;
+  senha?: string;
+  senhaHash?: string;
+  senhaSalt?: string;
   papel: PapelUsuario;
+  nomeEmpresa: string;
+  cnpj: string;
+  regimeTributario: Empresa['regimeTributario'];
+}
+
+export interface AccountRegistrationDetails {
+  nome: string;
+  email: string;
+  senha: string;
   nomeEmpresa: string;
   cnpj: string;
   regimeTributario: Empresa['regimeTributario'];
@@ -647,11 +661,11 @@ export function getAuthAccounts(): AuthAccount[] {
     const stored = localStorage.getItem(AUTH_ACCOUNTS_KEY);
     const rawAccounts: Partial<AuthAccount>[] = stored ? JSON.parse(stored) : [];
     const normalizedAccounts: AuthAccount[] = rawAccounts
-      .filter((account): account is AuthAccount => Boolean(account.id && account.email))
+      .filter((account) => Boolean(account.id && account.email))
       .map((account) => ({
         ...account,
         papel: account.papel ?? 'ADMIN',
-      }));
+      })) as AuthAccount[];
     return [demoAccount, ...normalizedAccounts.filter((account) => account.id !== DEMO_USER_ID)];
   } catch (err) {
     console.error('Falha ao ler contas cadastradas:', err);
@@ -659,27 +673,106 @@ export function getAuthAccounts(): AuthAccount[] {
   }
 }
 
-export function authenticateAccount(email: string, senha: string): AuthAccount | null {
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  if (!/^(?:[0-9a-f]{2})+$/i.test(hex)) return new Uint8Array();
+  return new Uint8Array(hex.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)));
+}
+
+function copyToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.length);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
+async function derivePasswordHash(password: string, salt: Uint8Array): Promise<Uint8Array> {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Este navegador não oferece suporte à proteção de senha necessária.');
+  }
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const hash = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: copyToArrayBuffer(salt), iterations: PASSWORD_HASH_ITERATIONS },
+    key,
+    256
+  );
+  return new Uint8Array(hash);
+}
+
+async function createPasswordCredentials(password: string): Promise<{ senhaHash: string; senhaSalt: string }> {
+  if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) {
+    throw new Error('Este navegador não oferece suporte à proteção de senha necessária.');
+  }
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await derivePasswordHash(password, salt);
+  return {
+    senhaHash: bytesToHex(hash),
+    senhaSalt: bytesToHex(salt),
+  };
+}
+
+async function verifyPassword(password: string, saltHex: string, expectedHashHex: string): Promise<boolean> {
+  const salt = hexToBytes(saltHex);
+  const expectedHash = hexToBytes(expectedHashHex);
+  if (salt.length !== 16 || expectedHash.length !== 32) return false;
+
+  const actualHash = await derivePasswordHash(password, salt);
+  let difference = 0;
+  for (let index = 0; index < expectedHash.length; index += 1) {
+    difference |= expectedHash[index] ^ actualHash[index];
+  }
+  return difference === 0;
+}
+
+export async function authenticateAccount(email: string, senha: string): Promise<AuthAccount | null> {
   const normalizedEmail = email.trim().toLowerCase();
-  return getAuthAccounts().find(
-    (account) => account.email.toLowerCase() === normalizedEmail && account.senha === senha
-  ) || null;
+  const accounts = getAuthAccounts();
+  const account = accounts.find((entry) => entry.email.toLowerCase() === normalizedEmail);
+  if (!account) return null;
+
+  if (account.senhaHash && account.senhaSalt) {
+    return (await verifyPassword(senha, account.senhaSalt, account.senhaHash)) ? account : null;
+  }
+
+  if (account.senha !== senha) return null;
+  if (account.id === DEMO_USER_ID) return account;
+
+  const { senha: legacyPassword, ...accountWithoutLegacyPassword } = account;
+  const upgradedAccount: AuthAccount = {
+    ...accountWithoutLegacyPassword,
+    ...(await createPasswordCredentials(legacyPassword)),
+  };
+  saveRegisteredAccounts(accounts.map((entry) => (entry.id === account.id ? upgradedAccount : entry)));
+  return upgradedAccount;
 }
 
 /**
  * Cadastro público inicial: sempre cria uma nova empresa e o primeiro usuário como ADMIN.
  */
-export function registerAccount(
-  details: Omit<AuthAccount, 'id' | 'empresaId' | 'papel'>
-): AuthAccount {
+export async function registerAccount(details: AccountRegistrationDetails): Promise<AuthAccount> {
   const accounts = getAuthAccounts();
   if (accounts.some((account) => account.email.toLowerCase() === details.email.trim().toLowerCase())) {
     throw new Error('Este e-mail já possui uma conta. Faça login ou use outro e-mail.');
   }
+  if (details.senha.length < 8) {
+    throw new Error('A senha deve ter pelo menos 8 caracteres.');
+  }
 
   const id = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const { senha, ...accountDetails } = details;
   const account: AuthAccount = {
-    ...details,
+    ...accountDetails,
+    ...(await createPasswordCredentials(senha)),
     id,
     empresaId: `emp_${id}`,
     papel: 'ADMIN',
@@ -716,10 +809,10 @@ export function listCompanyUsers(empresaId: string, actorPapel: PapelUsuario): C
     }));
 }
 
-export function createEmployeeAccount(
+export async function createEmployeeAccount(
   actorAccount: AuthAccount,
   input: { nome: string; email: string; senha: string; papel: PapelUsuario }
-): CompanyUserSummary {
+): Promise<CompanyUserSummary> {
   assertAdminRole(actorAccount.papel);
 
   const nome = input.nome.trim();
@@ -728,7 +821,7 @@ export function createEmployeeAccount(
 
   if (!nome) throw new Error('Informe o nome completo do funcionário.');
   if (!email) throw new Error('Informe o e-mail do funcionário.');
-  if (!senha || senha.length < 6) throw new Error('A senha deve ter pelo menos 6 caracteres.');
+  if (!senha || senha.length < 8) throw new Error('A senha deve ter pelo menos 8 caracteres.');
 
   const accounts = getAuthAccounts();
   if (accounts.some((account) => account.email.toLowerCase() === email)) {
@@ -741,7 +834,7 @@ export function createEmployeeAccount(
     empresaId: actorAccount.empresaId,
     nome,
     email,
-    senha,
+    ...(await createPasswordCredentials(senha)),
     papel: input.papel,
     nomeEmpresa: actorAccount.nomeEmpresa,
     cnpj: actorAccount.cnpj,
@@ -759,11 +852,11 @@ export function createEmployeeAccount(
   };
 }
 
-export function updateEmployeeAccount(
+export async function updateEmployeeAccount(
   actorAccount: AuthAccount,
   targetUserId: string,
   updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
-): CompanyUserSummary {
+): Promise<CompanyUserSummary> {
   assertAdminRole(actorAccount.papel);
 
   if (targetUserId === DEMO_USER_ID) {
@@ -784,12 +877,10 @@ export function updateEmployeeAccount(
   const nextNome = updates.nome !== undefined ? updates.nome.trim() : target.nome;
   const nextEmail = updates.email !== undefined ? updates.email.trim().toLowerCase() : target.email;
   const nextPapel = updates.papel ?? target.papel;
-  const nextSenha = updates.senha !== undefined && updates.senha.length > 0 ? updates.senha : target.senha;
-
   if (!nextNome) throw new Error('O nome do usuário não pode ficar vazio.');
   if (!nextEmail) throw new Error('O e-mail do usuário não pode ficar vazio.');
-  if (updates.senha !== undefined && updates.senha.length > 0 && updates.senha.length < 6) {
-    throw new Error('A nova senha deve ter pelo menos 6 caracteres.');
+  if (updates.senha !== undefined && updates.senha.length > 0 && updates.senha.length < 8) {
+    throw new Error('A nova senha deve ter pelo menos 8 caracteres.');
   }
 
   if (
@@ -812,12 +903,13 @@ export function updateEmployeeAccount(
     }
   }
 
+  const { senha: legacyPassword, ...targetWithoutLegacyPassword } = target;
   const updated: AuthAccount = {
-    ...target,
+    ...targetWithoutLegacyPassword,
     nome: nextNome,
     email: nextEmail,
     papel: nextPapel,
-    senha: nextSenha,
+    ...(updates.senha ? await createPasswordCredentials(updates.senha) : legacyPassword ? { senha: legacyPassword } : {}),
   };
 
   const nextAccounts = accounts.map((account) => (account.id === targetUserId ? updated : account));
@@ -867,18 +959,49 @@ export function deleteEmployeeAccount(actorAccount: AuthAccount, targetUserId: s
   localStorage.removeItem(getUserPrefsKey(targetUserId));
 }
 
-export function loadAuthSession(): string | null {
+interface StoredAuthSession {
+  userId: string;
+  lastActivityAt: number;
+}
+
+export function loadAuthSession(now = Date.now()): string | null {
   try {
-    const userId = localStorage.getItem(AUTH_SESSION_KEY);
-    return userId && getAuthAccounts().some((account) => account.id === userId) ? userId : null;
+    const stored = localStorage.getItem(AUTH_SESSION_KEY);
+    if (!stored) return null;
+
+    let session: StoredAuthSession;
+    try {
+      const parsed = JSON.parse(stored) as Partial<StoredAuthSession>;
+      if (typeof parsed.userId === 'string' && typeof parsed.lastActivityAt === 'number') {
+        session = { userId: parsed.userId, lastActivityAt: parsed.lastActivityAt };
+      } else {
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        return null;
+      }
+    } catch {
+      session = { userId: stored, lastActivityAt: now };
+      saveAuthSession(session.userId, now);
+    }
+
+    if (
+      now - session.lastActivityAt >= AUTH_SESSION_TIMEOUT_MS ||
+      !getAuthAccounts().some((account) => account.id === session.userId)
+    ) {
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      return null;
+    }
+    return session.userId;
   } catch (err) {
     console.error('Falha ao ler sessão de autenticação:', err);
     return null;
   }
 }
 
-export function saveAuthSession(userId: string | null): void {
-  if (userId) localStorage.setItem(AUTH_SESSION_KEY, userId);
+export function saveAuthSession(userId: string | null, now = Date.now()): void {
+  if (userId) {
+    const session: StoredAuthSession = { userId, lastActivityAt: now };
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  }
   else localStorage.removeItem(AUTH_SESSION_KEY);
 }
 

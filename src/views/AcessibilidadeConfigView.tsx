@@ -4,6 +4,7 @@ import { RegimeTributario } from '../types';
 import { formatCurrency } from '../services/equivalenceEngine';
 import { analisarRegimeTributario } from '../services/simplesNacionalService';
 import { HelpTip } from '../components/common/HelpTip';
+import { AUTH_SESSION_TIMEOUT_MINUTES } from '../services/storage';
 
 export const AcessibilidadeConfigView: React.FC = () => {
   const {
@@ -95,6 +96,32 @@ export const AcessibilidadeConfigView: React.FC = () => {
           <p className="text-xs text-on-surface-variant">
             Personalização de acessibilidade sensorial, fiscalidade MEI/Simples Nacional e dados cadastrais.
           </p>
+        </div>
+      </section>
+
+      <section
+        className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-high/60 flex flex-col gap-4"
+        aria-labelledby="security-settings-title"
+      >
+        <div className="flex items-start gap-3">
+          <span className="material-symbols-outlined text-primary text-2xl" aria-hidden="true">
+            shield_lock
+          </span>
+          <div>
+            <h2 id="security-settings-title" className="font-headline text-lg font-bold text-on-surface">
+              Proteção da conta e da sessão
+            </h2>
+            <p className="text-xs text-on-surface-variant mt-1">
+              Novas senhas de usuários são protegidas com PBKDF2 e salt individual. A sessão é encerrada após{' '}
+              {AUTH_SESSION_TIMEOUT_MINUTES} minutos sem atividade.
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl border border-error/40 bg-error/10 p-4 text-xs leading-relaxed text-on-surface" role="note">
+          <strong className="text-error">Limite desta versão:</strong> os dados continuam no armazenamento local do
+          navegador e podem ser acessados por quem controla o dispositivo. O login e os perfis são controles da
+          demonstração, não uma barreira de servidor. A conta demo usa credenciais públicas. Não armazene dados reais;
+          uso em produção exige backend, autenticação e autorização no servidor.
         </div>
       </section>
 

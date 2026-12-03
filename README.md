@@ -30,6 +30,7 @@
 - **Comparar períodos:** gerar relatórios comparativos com totais, variações por categoria e explicações e sugestões baseadas em regras locais. O histórico de relatórios fica disponível na própria tela.
 - **Gerenciar acessos da equipe:** administradores podem cadastrar, editar e remover funcionários e definir seu perfil de acesso.
 - **Personalizar a acessibilidade:** escolher tema claro, escuro ou alto contraste; ajustar o tamanho da fonte; reduzir animações; usar fonte simples; ampliar o espaçamento entre linhas; sublinhar links; destacar o foco do teclado e aumentar áreas de clique.
+- **Proteger a sessão de demonstração:** senhas de novas contas são armazenadas como hashes PBKDF2 com salt individual, contas antigas são atualizadas no primeiro login e sessões expiram após 15 minutos sem atividade.
 - **Consultar orientações na interface:** ícones de interrogação mostram explicações ao passar o mouse, focar com o teclado ou tocar/clicar.
 - **Consultar indicadores fiscais:** visualizar estimativas e alertas de faturamento para apoiar o acompanhamento de MEI e Simples Nacional.
 
@@ -85,11 +86,12 @@ Também é possível criar uma conta de demonstração pela opção **Criar cont
 ## Como os dados e os relatórios funcionam
 
 - **Armazenamento:** contas, dados financeiros e preferências são mantidos no `localStorage` do navegador. Eles não são sincronizados entre computadores ou navegadores.
-- **Autenticação:** login e cadastro são locais e servem para demonstração; não há um serviço de autenticação conectado.
+- **Autenticação:** login e cadastro são locais e servem para demonstração; não há um serviço de autenticação conectado. Senhas de contas cadastradas usam PBKDF2 com salt individual. Senhas antigas em texto puro são migradas após um login correto; a conta demo continua usando a credencial pública `123456`.
+- **Sessão:** o acesso é encerrado automaticamente após 15 minutos sem atividade.
 - **Relatórios:** apesar do nome da tela “Relatórios IA”, a versão atual calcula comparações e monta explicações e sugestões com regras locais. Ela não envia dados a um modelo de IA nem a um serviço externo.
 - **Indicadores fiscais:** são estimativas para acompanhamento e não substituem orientação contábil. O cálculo atual cobre MEI e Simples Nacional; confirme os valores e regras aplicáveis com um profissional.
 - **Supabase:** [supabase/schema.sql](supabase/schema.sql) contém uma estrutura inicial de banco de dados, mas o aplicativo atual não está conectado a esse banco. As políticas desse arquivo não protegem os dados salvos localmente.
-- **Segurança:** como as credenciais e os dados ficam no navegador, esta versão não deve ser usada em produção ou com informações sensíveis.
+- **Limites de segurança:** a proteção de senha e a expiração de sessão reduzem riscos básicos, mas o `localStorage` e os controles de perfil podem ser alterados por quem controla o navegador. Não existe validação de permissões no servidor; não use esta versão em produção nem com informações sensíveis.
 
 ## Tecnologias
 

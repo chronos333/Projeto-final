@@ -15,15 +15,17 @@ export const AuthView: React.FC = () => {
   const [regime, setRegime] = useState<RegimeTributario>('SIMPLES_NACIONAL');
   const [mensagem, setMensagem] = useState('');
   const [cadastroConcluido, setCadastroConcluido] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleAutenticar = (e: React.FormEvent) => {
+  const handleAutenticar = async (e: React.FormEvent) => {
     e.preventDefault();
     setMensagem('');
     setCadastroConcluido(false);
+    setSubmitting(true);
 
-    if (modo === 'registro') {
-      try {
-        register({
+    try {
+      if (modo === 'registro') {
+        await register({
           email,
           senha,
           nome,
@@ -35,14 +37,16 @@ export const AuthView: React.FC = () => {
         setSenha('');
         setCadastroConcluido(true);
         setMensagem('Conta criada. Entre com seu e-mail e senha para continuar.');
-      } catch (error) {
-        setMensagem(error instanceof Error ? error.message : 'Não foi possível criar a conta.');
+        return;
       }
-      return;
-    }
 
-    if (!login(email, senha)) {
-      setMensagem('E-mail ou senha incorretos.');
+      if (!(await login(email, senha))) {
+        setMensagem('E-mail ou senha incorretos.');
+      }
+    } catch (error) {
+      setMensagem(error instanceof Error ? error.message : 'Não foi possível concluir a autenticação.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -207,17 +211,23 @@ export const AuthView: React.FC = () => {
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
               required
-              minLength={6}
+              minLength={modo === 'registro' ? 8 : undefined}
               autoComplete={modo === 'login' ? 'current-password' : 'new-password'}
               className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            {modo === 'registro' && (
+              <p className="mt-1 text-[11px] text-on-surface-variant">
+                Use pelo menos 8 caracteres. A senha será protegida antes de ser salva.
+              </p>
+            )}
           </div>
 
           <button
             type="submit"
-            className="w-full py-2.5 rounded-xl bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-all shadow-md active:scale-98 cursor-pointer mt-2"
+            disabled={submitting}
+            className="w-full py-2.5 rounded-xl bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-all shadow-md active:scale-98 cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-wait"
           >
-            {modo === 'login' ? 'Entrar no sistema' : 'Concluir cadastro'}
+            {submitting ? 'Aguarde...' : modo === 'login' ? 'Entrar no sistema' : 'Concluir cadastro'}
           </button>
         </form>
 

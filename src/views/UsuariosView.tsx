@@ -47,6 +47,7 @@ export const UsuariosView: React.FC = () => {
   const [senha, setSenha] = useState('');
   const [papel, setPapel] = useState<PapelUsuario>('FINANCEIRO');
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   if (!isAdmin) {
@@ -89,14 +90,15 @@ export const UsuariosView: React.FC = () => {
     setFormError('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     setFeedback(null);
+    setSaving(true);
 
     try {
       if (editingUser) {
-        updateEmployee(editingUser.id, {
+        await updateEmployee(editingUser.id, {
           nome,
           email,
           papel,
@@ -104,12 +106,14 @@ export const UsuariosView: React.FC = () => {
         });
         setFeedback({ type: 'success', text: `Conta de ${nome.trim()} atualizada com sucesso.` });
       } else {
-        createEmployee({ nome, email, senha, papel });
+        await createEmployee({ nome, email, senha, papel });
         setFeedback({ type: 'success', text: `Funcionário ${nome.trim()} cadastrado com sucesso.` });
       }
       closeFormModal();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Não foi possível salvar os dados do usuário.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -388,8 +392,8 @@ export const UsuariosView: React.FC = () => {
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   required={!editingUser}
-                  minLength={6}
-                  placeholder={editingUser ? 'Deixe em branco para manter a senha atual' : 'Mínimo 6 caracteres'}
+                  minLength={8}
+                  placeholder={editingUser ? 'Deixe em branco para manter a senha atual' : 'Mínimo 8 caracteres'}
                   className="w-full px-3 py-2 bg-surface-container-lowest rounded-xl border border-surface-container-high text-on-surface font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
@@ -424,9 +428,10 @@ export const UsuariosView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary-container text-on-primary-container hover:bg-primary cursor-pointer shadow-sm"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary-container text-on-primary-container hover:bg-primary cursor-pointer shadow-sm disabled:opacity-60 disabled:cursor-wait"
                 >
-                  {editingUser ? 'Salvar alterações' : 'Cadastrar funcionário'}
+                  {saving ? 'Salvando...' : editingUser ? 'Salvar alterações' : 'Cadastrar funcionário'}
                 </button>
               </div>
             </form>

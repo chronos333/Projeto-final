@@ -15,7 +15,9 @@ import {
   updateEmployeeAccount,
   deleteEmployeeAccount,
   AuthAccount,
+  AccountRegistrationDetails,
   CompanyUserSummary,
+  AUTH_SESSION_TIMEOUT_MS,
 } from '../services/storage';
 import {
   Tema,
@@ -48,8 +50,8 @@ interface AppContextType {
   isAdmin: boolean;
   canEditFinancial: boolean;
   isReadOnly: boolean;
-  login: (email: string, senha: string) => boolean;
-  register: (details: Omit<AuthAccount, 'id' | 'empresaId' | 'papel'>) => void;
+  login: (email: string, senha: string) => Promise<boolean>;
+  register: (details: AccountRegistrationDetails) => Promise<void>;
   logout: () => void;
   activeExpenseItem: ItemEquivalencia | null;
   activeProfitItem: ItemEquivalencia | null;
@@ -81,11 +83,11 @@ interface AppContextType {
   // Gestão de Funcionários (somente ADMIN)
   companyUsers: CompanyUserSummary[];
   refreshCompanyUsers: () => void;
-  createEmployee: (input: { nome: string; email: string; senha: string; papel: PapelUsuario }) => CompanyUserSummary;
+  createEmployee: (input: { nome: string; email: string; senha: string; papel: PapelUsuario }) => Promise<CompanyUserSummary>;
   updateEmployee: (
     targetUserId: string,
     updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
-  ) => CompanyUserSummary;
+  ) => Promise<CompanyUserSummary>;
   deleteEmployee: (targetUserId: string) => void;
 }
 
@@ -137,8 +139,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (authenticatedUserId) saveAppState(state, authenticatedUserId);
   }, [state, authenticatedUserId]);
 
-  const login = (email: string, senha: string): boolean => {
-    const account = authenticateAccount(email, senha);
+  const login = async (email: string, senha: string): Promise<boolean> => {
+    const account = await authenticateAccount(email, senha);
     if (!account) return false;
     setState(loadAppState(account.id, account));
     saveAuthSession(account.id);
@@ -147,8 +149,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const register = (details: Omit<AuthAccount, 'id' | 'empresaId' | 'papel'>): void => {
-    const account = createAccount(details);
+  const register = async (details: AccountRegistrationDetails): Promise<void> => {
+    const account = await createAccount(details);
     loadAppState(account.id, account);
   };
 
@@ -159,6 +161,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState(loadAppState());
     setCurrentViewState('painel-geral');
   };
+
+  useEffect(() => {
+    if (!authenticatedUserId) return;
+
+    let lastSavedActivity = Date.now();
+    const recordActivity = () => {
+      const now = Date.now();
+      if (now - lastSavedActivity >= 10_000) {
+        saveAuthSession(authenticatedUserId, now);
+        lastSavedActivity = now;
+      }
+    };
+    const checkSession = () => {
+      if (loadAuthSession() !== authenticatedUserId) {
+        setAuthenticatedUserId(null);
+        setCompanyUsers([]);
+        setState(loadAppState());
+        setCurrentViewState('painel-geral');
+      }
+    };
+    const timer = window.setInterval(checkSession, Math.min(30_000, AUTH_SESSION_TIMEOUT_MS / 10));
+
+    window.addEventListener('pointerdown', recordActivity, { passive: true });
+    window.addEventListener('keydown', recordActivity);
+    window.addEventListener('touchstart', recordActivity, { passive: true });
+    window.addEventListener('scroll', recordActivity, { passive: true });
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pointerdown', recordActivity);
+      window.removeEventListener('keydown', recordActivity);
+      window.removeEventListener('touchstart', recordActivity);
+      window.removeEventListener('scroll', recordActivity);
+    };
+  }, [authenticatedUserId]);
 
   // Aplica classes de acessibilidade no elemento <html> (RF15, RNF01)
   useEffect(() => {
@@ -431,24 +468,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return actor;
   };
 
-  const createEmployee = (input: {
+  const createEmployee = async (input: {
     nome: string;
     email: string;
     senha: string;
     papel: PapelUsuario;
-  }): CompanyUserSummary => {
+  }): Promise<CompanyUserSummary> => {
     const actor = getActorAccount();
-    const created = createEmployeeAccount(actor, input);
+    const created = await createEmployeeAccount(actor, input);
     refreshCompanyUsers();
     return created;
   };
 
-  const updateEmployee = (
+  const updateEmployee = async (
     targetUserId: string,
     updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
-  ): CompanyUserSummary => {
+  ): Promise<CompanyUserSummary> => {
     const actor = getActorAccount();
-    const updated = updateEmployeeAccount(actor, targetUserId, updates);
+    const updated = await updateEmployeeAccount(actor, targetUserId, updates);
     if (targetUserId === actor.id) {
       setState((prev) => ({
         ...prev,
