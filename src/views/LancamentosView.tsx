@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { TipoLancamento, Lancamento } from '../types';
 import { formatCurrency, formatEquivalence } from '../services/equivalenceEngine';
 import { exportLancamentosToCSV } from '../services/exportService';
+import { HelpTip } from '../components/common/HelpTip';
 import { NovoLancamentoModal } from '../components/modals/NovoLancamentoModal';
 
 export const LancamentosView: React.FC = () => {
@@ -108,9 +109,15 @@ export const LancamentosView: React.FC = () => {
             </span>
             <span>Tesouraria Operacional</span>
           </div>
-          <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
-            Lançamentos &amp; Movimentações
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
+              Lançamentos &amp; Movimentações
+            </h1>
+            <HelpTip
+              label="Lançamentos"
+              text="Cada lançamento registra uma entrada de dinheiro (receita) ou uma saída (despesa). Use os filtros para localizar registros e os botões para cadastrar, editar ou exportar."
+            />
+          </div>
           <p className="text-xs text-on-surface-variant">
             Registro, conciliação e rastreamento de receitas e despesas em até 3 cliques.
           </p>
@@ -160,6 +167,13 @@ export const LancamentosView: React.FC = () => {
 
       {/* Filter and Search Suite (RF07) */}
       <section className="bg-surface-container-low p-4 rounded-xl shadow-md border border-surface-container-high/60 flex flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <h2 className="font-headline text-sm font-semibold text-on-surface">Encontre um lançamento</h2>
+          <HelpTip
+            label="Busca e filtros"
+            text="Digite parte da descrição, do código ou do documento e combine com período, categoria, conta ou tipo. Para voltar a ver tudo, escolha “Todos os Períodos”, “Todas as Categorias” e “Todas as Contas” e limpe a busca."
+          />
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
           {/* Search Input */}
           <div className="lg:col-span-4 relative flex items-center">

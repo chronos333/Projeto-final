@@ -41,6 +41,11 @@ interface UserAccessibilityPrefs {
   tamanhoFonte: number;
   tema: Usuario['tema'];
   reduzirAnimacoes: boolean;
+  fonteLegivel: boolean;
+  espacamentoTexto: boolean;
+  sublinharLinks: boolean;
+  destacarFoco: boolean;
+  alvosAmpliados: boolean;
 }
 
 export interface AppState {
@@ -73,6 +78,11 @@ export const SEED_DATA: AppState = {
     tamanhoFonte: 100,
     tema: 'CLARO',
     reduzirAnimacoes: false,
+    fonteLegivel: false,
+    espacamentoTexto: false,
+    sublinharLinks: false,
+    destacarFoco: false,
+    alvosAmpliados: false,
   },
   contas: [
     {
@@ -448,6 +458,11 @@ function loadUserPrefs(userId: string): UserAccessibilityPrefs {
         tamanhoFonte: parsed.tamanhoFonte ?? 100,
         tema: parsed.tema ?? 'CLARO',
         reduzirAnimacoes: parsed.reduzirAnimacoes ?? false,
+        fonteLegivel: parsed.fonteLegivel ?? false,
+        espacamentoTexto: parsed.espacamentoTexto ?? false,
+        sublinharLinks: parsed.sublinharLinks ?? false,
+        destacarFoco: parsed.destacarFoco ?? false,
+        alvosAmpliados: parsed.alvosAmpliados ?? false,
       };
     }
   } catch (err) {
@@ -457,6 +472,11 @@ function loadUserPrefs(userId: string): UserAccessibilityPrefs {
     tamanhoFonte: 100,
     tema: 'CLARO',
     reduzirAnimacoes: false,
+    fonteLegivel: false,
+    espacamentoTexto: false,
+    sublinharLinks: false,
+    destacarFoco: false,
+    alvosAmpliados: false,
   };
 }
 
@@ -471,6 +491,11 @@ function buildUsuarioFromAccount(account: AuthAccount): Usuario {
     tamanhoFonte: prefs.tamanhoFonte,
     tema: prefs.tema,
     reduzirAnimacoes: prefs.reduzirAnimacoes,
+    fonteLegivel: prefs.fonteLegivel,
+    espacamentoTexto: prefs.espacamentoTexto,
+    sublinharLinks: prefs.sublinharLinks,
+    destacarFoco: prefs.destacarFoco,
+    alvosAmpliados: prefs.alvosAmpliados,
   };
 }
 
@@ -518,7 +543,7 @@ export function loadAppState(userId?: string, account?: AuthAccount): AppState {
         : { ...SEED_DATA };
       demoState.usuario = resolvedAccount
         ? buildUsuarioFromAccount(resolvedAccount)
-        : { ...demoState.usuario, id: DEMO_USER_ID, email: 'filipe@gmail.com', papel: 'ADMIN', tema: loadUserPrefs(DEMO_USER_ID).tema };
+        : { ...demoState.usuario, ...loadUserPrefs(DEMO_USER_ID), id: DEMO_USER_ID, email: 'filipe@gmail.com', papel: 'ADMIN' };
       saveAppState(demoState, userId);
       return demoState;
     }
@@ -549,6 +574,11 @@ export function saveAppState(state: AppState, userId?: string): void {
         tamanhoFonte: state.usuario.tamanhoFonte,
         tema: state.usuario.tema,
         reduzirAnimacoes: state.usuario.reduzirAnimacoes,
+        fonteLegivel: state.usuario.fonteLegivel,
+        espacamentoTexto: state.usuario.espacamentoTexto,
+        sublinharLinks: state.usuario.sublinharLinks,
+        destacarFoco: state.usuario.destacarFoco,
+        alvosAmpliados: state.usuario.alvosAmpliados,
       };
       localStorage.setItem(getUserPrefsKey(userId), JSON.stringify(prefs));
     }

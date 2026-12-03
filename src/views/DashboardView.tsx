@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { formatCurrency, formatEquivalence } from '../services/equivalenceEngine';
 import { calcularMetricas, calcularSaudeFinanceira } from '../services/storage';
 import { AccessibleChartTable, ChartDataPoint } from '../components/common/AccessibleChartTable';
+import { HelpTip } from '../components/common/HelpTip';
 import { NovoLancamentoModal } from '../components/modals/NovoLancamentoModal';
 
 type PeriodoModo = 'mes' | 'trimestre' | 'ano';
@@ -215,6 +216,15 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="flex flex-col w-full pb-10">
+      <div className="flex items-center gap-2 mb-4">
+        <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
+          Painel Geral
+        </h1>
+        <HelpTip
+          label="Painel Geral"
+          text="Aqui você acompanha receitas, despesas, saldo e lucro da empresa. Use os filtros de período para comparar mês, trimestre ou ano; os cartões e gráficos são atualizados automaticamente."
+        />
+      </div>
       {/* Top Bar: Filtro de Período Funcional & Saúde Financeira Real */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 flex-wrap">

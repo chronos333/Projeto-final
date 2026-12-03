@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { RegimeTributario } from '../types';
 import { formatCurrency } from '../services/equivalenceEngine';
 import { analisarRegimeTributario } from '../services/simplesNacionalService';
+import { HelpTip } from '../components/common/HelpTip';
 
 export const AcessibilidadeConfigView: React.FC = () => {
   const {
@@ -10,6 +11,7 @@ export const AcessibilidadeConfigView: React.FC = () => {
     setTema,
     setTamanhoFonte,
     toggleReduzirAnimacoes,
+    togglePreferenciaAcessibilidade,
     updateEmpresa,
     resetDatabase,
     isAdmin,
@@ -28,6 +30,34 @@ export const AcessibilidadeConfigView: React.FC = () => {
 
   // Diagnóstico tributário do Simples Nacional / MEI (dicas-professor.txt)
   const diagnosticoFiscal = analisarRegimeTributario(regime, faturamentoAcumulado);
+
+  const preferenciasLeitura = [
+    {
+      id: 'fonteLegivel' as const,
+      titulo: 'Fonte simples',
+      descricao: 'Use fontes comuns do sistema, como Arial e Verdana, em toda a interface.',
+    },
+    {
+      id: 'espacamentoTexto' as const,
+      titulo: 'Mais espaço entre linhas',
+      descricao: 'Aumente o espaçamento das linhas para facilitar acompanhar textos e tabelas.',
+    },
+    {
+      id: 'sublinharLinks' as const,
+      titulo: 'Sublinhar links',
+      descricao: 'Deixe os links sublinhados para diferenciá-los melhor dos textos ao redor.',
+    },
+    {
+      id: 'destacarFoco' as const,
+      titulo: 'Realçar foco do teclado',
+      descricao: 'Mostre um contorno mais forte no item selecionado ao navegar com Tab.',
+    },
+    {
+      id: 'alvosAmpliados' as const,
+      titulo: 'Áreas de clique maiores',
+      descricao: 'Aumente a altura mínima de botões, campos e links para facilitar o toque.',
+    },
+  ];
 
   const handleSalvarEmpresa = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,12 +83,63 @@ export const AcessibilidadeConfigView: React.FC = () => {
             <span>•</span>
             <span className="text-primary font-bold">RF15 • WCAG 2.1 AA • SIMPLES NACIONAL</span>
           </div>
-          <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
-            Acessibilidade &amp; Configurações
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
+              Acessibilidade &amp; Configurações
+            </h1>
+            <HelpTip
+              label="Acessibilidade e configurações"
+              text="Personalize a aparência e a leitura do site. Administradores também podem atualizar os dados da empresa e restaurar os dados de demonstração."
+            />
+          </div>
           <p className="text-xs text-on-surface-variant">
             Personalização de acessibilidade sensorial, fiscalidade MEI/Simples Nacional e dados cadastrais.
           </p>
+        </div>
+      </section>
+
+      <section className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-high/60 flex flex-col gap-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="font-headline text-lg font-bold text-on-surface">
+              Leitura e navegação
+            </h2>
+            <HelpTip
+              label="Leitura e navegação"
+              text="Ative as opções que ajudam você a ler e navegar. As preferências são pessoais, ficam salvas na sua conta e podem ser combinadas."
+            />
+          </div>
+          <p className="text-xs text-on-surface-variant">
+            Estas opções podem ser usadas junto com o tema, o tamanho da fonte e o controle de animações.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {preferenciasLeitura.map(({ id, titulo, descricao }) => (
+            <div
+              key={id}
+              className="p-4 rounded-xl bg-surface-container border border-surface-container-high/60 flex items-start justify-between gap-4"
+            >
+              <div>
+                <h3 className="text-sm font-semibold text-on-surface">{titulo}</h3>
+                <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">{descricao}</p>
+                <span className="text-[11px] text-primary font-medium mt-2 block">
+                  {state.usuario[id] ? 'Ativado' : 'Desativado'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                onClick={() => togglePreferenciaAcessibilidade(id)}
+                className={`w-12 h-6 shrink-0 rounded-full transition-colors p-0.5 cursor-pointer flex items-center ${
+                  state.usuario[id] ? 'bg-primary justify-end' : 'bg-surface-container-highest justify-start'
+                }`}
+                aria-checked={state.usuario[id]}
+                aria-label={titulo}
+              >
+                <span className="w-5 h-5 rounded-full bg-surface shadow-md block" />
+              </button>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -219,6 +300,10 @@ export const AcessibilidadeConfigView: React.FC = () => {
               <h2 className="font-headline text-lg font-bold text-on-surface">
                 Monitoramento Tributário • SIMPLES NACIONAL &amp; MEI
               </h2>
+              <HelpTip
+                label="Monitoramento tributário"
+                text="Este painel estima o faturamento a partir das receitas cadastradas e compara o total com o limite do regime selecionado. Use como orientação e confirme obrigações e valores com um profissional contábil."
+              />
             </div>
             <p className="text-xs text-on-surface-variant">
               Acompanhamento de teto de faturamento anual, enquadramento e estimativa de Guia DAS
