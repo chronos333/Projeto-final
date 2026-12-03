@@ -142,3 +142,30 @@ export interface MetricasFinanceiras {
   variacaoDespesaPercentual: number;
   variacaoLucroPercentual: number;
 }
+
+export type TipoOperacaoCritica =
+  | 'MOVIMENTACAO_ALTO_VALOR'
+  | 'EXCLUSAO_LANCAMENTO'
+  | 'EXPORTACAO_DADOS_SENSIVEIS'
+  | 'ALTERACAO_CONTA_CATEGORIA'
+  | 'OUTRA';
+
+export type StatusPedidoSupervisor = 'PENDENTE' | 'APROVADO' | 'NEGADO';
+
+export interface PedidoLiberacaoSupervisor {
+  id: string;
+  empresaId: string;
+  solicitanteId: string;
+  solicitanteNome: string;
+  solicitantePapel: PapelUsuario;
+  tipoOperacao: TipoOperacaoCritica;
+  titulo: string;
+  justificativa: string;
+  valorEnvolvido?: number;
+  status: StatusPedidoSupervisor;
+  criadoEm: string;
+  avaliadoPorId?: string;
+  avaliadoPorNome?: string;
+  avaliadoEm?: string;
+  observacaoSupervisor?: string;
+}

@@ -42,6 +42,7 @@ export type ViewPath =
   | 'contas-e-categorias'
   | 'equivalencias'
   | 'relatorios-ia'
+  | 'aprovacoes-supervisor'
   | 'usuarios'
   | 'acessibilidade-e-configuracoes'
   | 'login-e-registro';

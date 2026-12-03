@@ -11,6 +11,7 @@ export const Sidebar: React.FC = () => {
     { path: 'contas-e-categorias', label: 'Contas & Categorias', icon: 'account_balance' },
     { path: 'equivalencias', label: 'Equivalências', icon: 'scale' },
     { path: 'relatorios-ia', label: 'Relatórios IA', icon: 'auto_awesome' },
+    { path: 'aprovacoes-supervisor', label: 'Liberações Supervisor', icon: 'verified_user' },
     ...(isAdmin
       ? [{ path: 'usuarios' as ViewPath, label: 'Equipe & Usuários', icon: 'manage_accounts' }]
       : []),

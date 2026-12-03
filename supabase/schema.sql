@@ -164,6 +164,61 @@ create policy "Acesso a relatorios da empresa"
     using (empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
 
 -- ==============================================================================
+-- 9. TABELA AUDIT_LOG (TRILHA DE AUDITORIA IMUTÁVEL - SEGURANÇA & LGPD)
+-- ==============================================================================
+create table if not exists public.audit_log (
+    id uuid primary key default gen_random_uuid(),
+    empresa_id uuid references public.empresa(id) on delete cascade,
+    usuario_id uuid references public.usuario(id) on delete set null,
+    acao varchar(50) not null check (acao in ('INSERT', 'UPDATE', 'DELETE', 'LOGIN', 'EXPORT', 'CONFIRM_2FA', 'AI_REPORT')),
+    tabela_afetada varchar(100) not null,
+    registro_id uuid,
+    dados_anteriores jsonb,
+    dados_novos jsonb,
+    ip_origem varchar(45),
+    criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+create index if not exists idx_audit_log_empresa_data on public.audit_log (empresa_id, criado_em desc);
+
+alter table public.audit_log enable row level security;
+
+create policy "Apenas ADMIN visualiza audit_log da empresa"
+    on public.audit_log for select
+    using (
+        empresa_id in (
+            select empresa_id from public.usuario
+            where usuario.id = auth.uid() and usuario.papel = 'ADMIN'
+        )
+    );
+
+create policy "Insercao de audit_log da empresa"
+    on public.audit_log for insert
+    with check (
+        empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid())
+    );
+
+-- ==============================================================================
+-- 10. TABELA CONFIRMACAO_SENSIVEL (2FA / DUPLA CONFIRMAÇÃO PARA AÇÕES CRÍTICAS)
+-- ==============================================================================
+create table if not exists public.confirmacao_sensivel (
+    id uuid primary key default gen_random_uuid(),
+    empresa_id uuid not null references public.empresa(id) on delete cascade,
+    usuario_id uuid not null references public.usuario(id) on delete cascade,
+    tipo_operacao varchar(80) not null,
+    codigo_hash varchar(255) not null,
+    expira_em timestamp with time zone not null,
+    usado boolean not null default false,
+    criado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+alter table public.confirmacao_sensivel enable row level security;
+
+create policy "Usuario acessa apenas suas confirmacoes"
+    on public.confirmacao_sensivel for all
+    using (usuario_id = auth.uid());
+
+-- ==============================================================================
 -- SEED DE DADOS INICIAIS (CATÁLOGO PADRÃO DE EQUIVALÊNCIAS - RF09)
 -- ==============================================================================
 

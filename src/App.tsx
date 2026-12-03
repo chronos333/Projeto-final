@@ -11,6 +11,7 @@ import { AcessibilidadeConfigView } from './views/AcessibilidadeConfigView';
 import { UsuariosView } from './views/UsuariosView';
 import { AuthView } from './views/AuthView';
 import { AcessoDadosSensiveisView } from './views/AcessoDadosSensiveisView';
+import { AprovacoesSupervisorView } from './views/AprovacoesSupervisorView';
 
 export const AppContent: React.FC = () => {
   const { currentView, isAuthenticated, isAdmin, hasSensitiveAccess } = useApp();
@@ -42,6 +43,7 @@ export const AppContent: React.FC = () => {
           {currentView === 'contas-e-categorias' && <ContasCategoriasView />}
           {currentView === 'equivalencias' && <EquivalenciasView />}
           {currentView === 'relatorios-ia' && <RelatoriosIAView />}
+          {currentView === 'aprovacoes-supervisor' && <AprovacoesSupervisorView />}
           {currentView === 'usuarios' && isAdmin && <UsuariosView />}
           {currentView === 'acessibilidade-e-configuracoes' && <AcessibilidadeConfigView />}
           {currentView === 'login-e-registro' && <AuthView />}

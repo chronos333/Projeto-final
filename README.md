@@ -30,6 +30,7 @@
 - **Comparar períodos:** gerar relatórios comparativos com totais, variações por categoria e explicações e sugestões baseadas em regras locais. O histórico de relatórios fica disponível na própria tela.
 - **Gerenciar acessos da equipe:** administradores podem cadastrar, editar e remover funcionários e definir seu perfil de acesso.
 - **Autorizar acesso a dados sensíveis:** usuários Financeiro e Leitor solicitam acesso; o administrador da empresa pode aprovar, negar ou revogar a autorização. Sem aprovação, as telas financeiras ficam bloqueadas.
+- **Liberações do Supervisor:** qualquer usuário pode solicitar liberação para operações críticas (movimentações de alto valor, exclusões, exportações sensíveis) diretamente pelo site na tela **Liberações Supervisor**, onde o administrador (supervisor) aprova ou nega com registro de observação e histórico.
 - **Personalizar a acessibilidade:** escolher tema claro, escuro ou alto contraste; ajustar o tamanho da fonte; reduzir animações; usar fonte simples; ampliar o espaçamento entre linhas; sublinhar links; destacar o foco do teclado e aumentar áreas de clique.
 - **Proteger a sessão de demonstração:** senhas de novas contas são armazenadas como hashes PBKDF2 com salt individual, contas antigas são atualizadas no primeiro login e sessões expiram após 15 minutos sem atividade.
 - **Consultar orientações na interface:** ícones de interrogação mostram explicações ao passar o mouse, focar com o teclado ou tocar/clicar.
@@ -93,7 +94,7 @@ Também é possível criar uma conta de demonstração pela opção **Criar cont
 - **Sessão:** o acesso é encerrado automaticamente após 15 minutos sem atividade.
 - **Relatórios:** apesar do nome da tela “Relatórios IA”, a versão atual calcula comparações e monta explicações e sugestões com regras locais. Ela não envia dados a um modelo de IA nem a um serviço externo.
 - **Indicadores fiscais:** são estimativas para acompanhamento e não substituem orientação contábil. O cálculo atual cobre MEI e Simples Nacional; confirme os valores e regras aplicáveis com um profissional.
-- **Supabase:** [supabase/schema.sql](supabase/schema.sql) contém uma estrutura inicial de banco de dados, mas o aplicativo atual não está conectado a esse banco. As políticas desse arquivo não protegem os dados salvos localmente.
+- **Supabase / PostgreSQL:** [supabase/schema.sql](supabase/schema.sql) define a estrutura completa de banco de dados com Row Level Security (RLS), incluindo trilha de auditoria imutável (`audit_log`) e dupla confirmação para ações críticas (`confirmacao_sensivel`). O aplicativo web atual funciona localmente no navegador (`localStorage`), enquanto o workflow n8n do Thiago (`../Thiago-workflow.json`) integra-se diretamente ao PostgreSQL via queries parametrizadas, mascaramento LGPD e validação 2FA.
 - **Limites de segurança:** a proteção de senha, a expiração de sessão e o fluxo de aprovação reduzem riscos básicos, mas o `localStorage` e os controles de perfil podem ser alterados por quem controla o navegador. Pedidos não são enviados como notificações nem sincronizados entre dispositivos. Não existe validação de permissões no servidor; não use esta versão em produção nem com informações sensíveis.
 
 ## Tecnologias
