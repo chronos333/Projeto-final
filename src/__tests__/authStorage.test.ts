@@ -142,6 +142,34 @@ describe('Autenticação e isolamento das contas', () => {
     expect(employeeState.usuario.email).toBe('carlos@empresa.com');
   });
 
+  it('salva e restaura as novas preferências pessoais de acessibilidade', () => {
+    const account = registerAccount({
+      nome: 'Pessoa Acessível',
+      email: 'acessibilidade@empresa.com',
+      senha: 'password123',
+      nomeEmpresa: 'Empresa Acessível',
+      cnpj: '44.444.444/0001-44',
+      regimeTributario: 'MEI',
+    });
+    const state = loadAppState(account.id, account);
+
+    state.usuario.fonteLegivel = true;
+    state.usuario.espacamentoTexto = true;
+    state.usuario.sublinharLinks = true;
+    state.usuario.destacarFoco = true;
+    state.usuario.alvosAmpliados = true;
+    saveAppState(state, account.id);
+
+    const restored = loadAppState(account.id, account);
+    expect(restored.usuario).toMatchObject({
+      fonteLegivel: true,
+      espacamentoTexto: true,
+      sublinharLinks: true,
+      destacarFoco: true,
+      alvosAmpliados: true,
+    });
+  });
+
   it('bloqueia listagem, criação, edição e exclusão de contas por não administradores e entre empresas', () => {
     const adminA = registerAccount({
       nome: 'Admin A',

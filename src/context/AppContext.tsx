@@ -60,6 +60,9 @@ interface AppContextType {
   setTamanhoFonte: (size: number) => void;
   cycleTamanhoFonte: () => void;
   toggleReduzirAnimacoes: () => void;
+  togglePreferenciaAcessibilidade: (
+    preferencia: 'fonteLegivel' | 'espacamentoTexto' | 'sublinharLinks' | 'destacarFoco' | 'alvosAmpliados'
+  ) => void;
   // Entidades
   addLancamento: (l: Omit<Lancamento, 'id'>) => void;
   updateLancamento: (l: Lancamento) => void;
@@ -181,7 +184,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       root.classList.remove('reduce-motion');
     }
-  }, [state.usuario.tema, state.usuario.tamanhoFonte, state.usuario.reduzirAnimacoes]);
+
+    root.classList.toggle('fonte-legivel', state.usuario.fonteLegivel);
+    root.classList.toggle('espacamento-texto', state.usuario.espacamentoTexto);
+    root.classList.toggle('links-sublinhados', state.usuario.sublinharLinks);
+    root.classList.toggle('foco-destacado', state.usuario.destacarFoco);
+    root.classList.toggle('alvos-ampliados', state.usuario.alvosAmpliados);
+  }, [
+    state.usuario.tema,
+    state.usuario.tamanhoFonte,
+    state.usuario.reduzirAnimacoes,
+    state.usuario.fonteLegivel,
+    state.usuario.espacamentoTexto,
+    state.usuario.sublinharLinks,
+    state.usuario.destacarFoco,
+    state.usuario.alvosAmpliados,
+  ]);
 
   // Itens de equivalência ativos configurados
   const activeExpenseItem = useMemo(() => {
@@ -246,6 +264,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       usuario: {
         ...prev.usuario,
         reduzirAnimacoes: !prev.usuario.reduzirAnimacoes,
+      },
+    }));
+  };
+
+  const togglePreferenciaAcessibilidade = (
+    preferencia: 'fonteLegivel' | 'espacamentoTexto' | 'sublinharLinks' | 'destacarFoco' | 'alvosAmpliados'
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      usuario: {
+        ...prev.usuario,
+        [preferencia]: !prev.usuario[preferencia],
       },
     }));
   };
@@ -460,6 +490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setTamanhoFonte,
         cycleTamanhoFonte,
         toggleReduzirAnimacoes,
+        togglePreferenciaAcessibilidade,
         addLancamento,
         updateLancamento,
         deleteLancamento,

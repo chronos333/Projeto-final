@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { TipoLancamento } from '../../types';
 import { formatCurrency, formatEquivalence } from '../../services/equivalenceEngine';
+import { HelpTip } from '../common/HelpTip';
 
 interface NovoLancamentoModalProps {
   isOpen: boolean;
@@ -107,9 +108,15 @@ export const NovoLancamentoModal: React.FC<NovoLancamentoModalProps> = ({
               </span>
             </div>
             <div>
-              <h2 id="modal-titulo" className="font-headline text-base font-bold text-on-surface">
-                Novo Lançamento
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 id="modal-titulo" className="font-headline text-base font-bold text-on-surface">
+                  Novo Lançamento
+                </h2>
+                <HelpTip
+                  label="Novo lançamento"
+                  text="Registre a movimentação em três etapas: informe tipo e valor, escolha a categoria e a conta, depois descreva o lançamento. Confira os dados antes de concluir."
+                />
+              </div>
               <span className="text-xs text-on-surface-variant font-medium">
                 Passo {passo} de 3 • Registro Rápido (RNF05)
               </span>

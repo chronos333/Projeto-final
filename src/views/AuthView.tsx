@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { RegimeTributario } from '../types';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { HelpTip } from '../components/common/HelpTip';
 
 export const AuthView: React.FC = () => {
   const { login, register } = useApp();
@@ -56,9 +57,19 @@ export const AuthView: React.FC = () => {
       <div className="w-full max-w-md bg-surface-container-low rounded-2xl p-8 border border-surface-container-high shadow-xl flex flex-col gap-6">
         <div className="flex flex-col items-center text-center gap-2">
           <BrandLogo size="lg" className="shadow-md" />
-          <h1 className="font-headline text-xl font-bold text-on-surface">
-            {modo === 'login' ? 'Entrar no Finance' : 'Criar Conta & Empresa'}
-          </h1>
+          <div className="flex items-center justify-center gap-2">
+            <h1 className="font-headline text-xl font-bold text-on-surface">
+              {modo === 'login' ? 'Entrar no Finance' : 'Criar Conta & Empresa'}
+            </h1>
+            <HelpTip
+              label={modo === 'login' ? 'Entrar no Finance' : 'Criar conta'}
+              text={
+                modo === 'login'
+                  ? 'Informe o e-mail e a senha cadastrados. Se ainda não tem acesso, escolha “Criar conta”.'
+                  : 'Preencha seus dados e os da empresa para criar o acesso. Depois do cadastro, entre com o e-mail e a senha informados.'
+              }
+            />
+          </div>
           <p className="text-xs text-on-surface-variant">
             {modo === 'login'
               ? 'Entre na sua conta para acessar a gestão financeira.'

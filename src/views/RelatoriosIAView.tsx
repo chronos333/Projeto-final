@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { formatCurrency } from '../services/equivalenceEngine';
 import { gerarRelatorioIA } from '../services/aiReportService';
 import { RelatorioIA } from '../types';
+import { HelpTip } from '../components/common/HelpTip';
 
 export const RelatoriosIAView: React.FC = () => {
   const {
@@ -86,9 +87,15 @@ export const RelatoriosIAView: React.FC = () => {
               Modelo Ativo v4.2 • LGPD Conforme
             </span>
           </div>
-          <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
-            Relatórios Inteligentes com IA
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
+              Relatórios Inteligentes com IA
+            </h1>
+            <HelpTip
+              label="Relatórios inteligentes"
+              text="Os relatórios resumem e comparam receitas e despesas entre dois períodos. Leia os insights como apoio à análise: confira os números e considere o contexto da empresa antes de decidir."
+            />
+          </div>
           <p className="text-xs text-on-surface-variant max-w-3xl">
             Análise causal automática de receitas, despesas e variação de margem em linguagem simples e humana.
           </p>
@@ -595,9 +602,15 @@ export const RelatoriosIAView: React.FC = () => {
                 <span className="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">
                   auto_awesome
                 </span>
-                <h2 className="font-headline text-base font-bold text-on-surface">
-                  Gerar Relatório Comparativo com IA
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-headline text-base font-bold text-on-surface">
+                    Gerar Relatório Comparativo com IA
+                  </h2>
+                  <HelpTip
+                    label="Períodos do relatório"
+                    text="Informe as datas inicial e final do período atual e do período que deseja comparar. Os registros dentro de cada intervalo serão usados para montar a análise."
+                  />
+                </div>
               </div>
               <button
                 type="button"

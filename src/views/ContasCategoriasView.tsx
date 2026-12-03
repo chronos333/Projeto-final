@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { TipoConta, TipoCategoria } from '../types';
 import { formatCurrency } from '../services/equivalenceEngine';
+import { HelpTip } from '../components/common/HelpTip';
 
 export const ContasCategoriasView: React.FC = () => {
   const {
@@ -77,9 +78,15 @@ export const ContasCategoriasView: React.FC = () => {
             </span>
             <span>Estrutura Cadastral</span>
           </div>
-          <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
-            Contas &amp; Categorias
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
+              Contas &amp; Categorias
+            </h1>
+            <HelpTip
+              label="Contas e categorias"
+              text="Cadastre as contas onde o dinheiro entra ou sai e organize cada movimentação por categoria. O saldo da conta é calculado usando o saldo inicial e os lançamentos registrados."
+            />
+          </div>
           <p className="text-xs text-on-surface-variant">
             Gerenciamento de contas correntes, caixas físicos, cartões e plano de contas por categoria.
           </p>
@@ -116,9 +123,15 @@ export const ContasCategoriasView: React.FC = () => {
       <section className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-headline text-lg font-bold text-on-surface">
-              Contas Financeiras ({state.contas.length})
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-headline text-lg font-bold text-on-surface">
+                Contas Financeiras ({state.contas.length})
+              </h2>
+              <HelpTip
+                label="Contas financeiras"
+                text="Uma conta representa um local onde o dinheiro fica, como banco, caixa ou cartão. O saldo mostrado considera o saldo inicial, as receitas e as despesas lançadas."
+              />
+            </div>
             <p className="text-xs text-on-surface-variant">
               Contas ativas e inativas disponíveis para movimentação
             </p>
@@ -211,9 +224,15 @@ export const ContasCategoriasView: React.FC = () => {
       <section className="flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-headline text-lg font-bold text-on-surface">
-              Categorias de Receita &amp; Despesa ({state.categorias.length})
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-headline text-lg font-bold text-on-surface">
+                Categorias de Receita &amp; Despesa ({state.categorias.length})
+              </h2>
+              <HelpTip
+                label="Categorias"
+                text="Categorias descrevem o motivo de uma receita ou despesa, por exemplo vendas, aluguel ou manutenção. Escolha o tipo correto para facilitar os filtros e relatórios."
+              />
+            </div>
             <p className="text-xs text-on-surface-variant">
               Classificação contábil com agrupamento para inteligência artificial
             </p>

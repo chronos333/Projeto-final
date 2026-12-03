@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { CompanyUserSummary } from '../services/storage';
 import { PapelUsuario } from '../types';
+import { HelpTip } from '../components/common/HelpTip';
 
 const ROLE_META: Record<
   PapelUsuario,
@@ -137,9 +138,15 @@ export const UsuariosView: React.FC = () => {
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-headline text-2xl font-bold text-on-surface">
-            Equipe &amp; Usuários
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-2xl font-bold text-on-surface">
+              Equipe &amp; Usuários
+            </h1>
+            <HelpTip
+              label="Equipe e usuários"
+              text="Cadastre pessoas que precisam acessar a empresa e escolha o que cada perfil pode fazer. Administradores gerenciam tudo, Financeiro registra movimentações e Leitores apenas consultam."
+            />
+          </div>
           <p className="text-sm text-on-surface-variant">
             Gerencie quem tem acesso à empresa <strong className="text-on-surface">{state.empresa.nome}</strong> e defina o perfil de cada funcionário.
           </p>

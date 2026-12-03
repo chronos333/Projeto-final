@@ -23,6 +23,11 @@ export interface Usuario {
   tamanhoFonte: number; // 100, 125, 150
   tema: Tema;
   reduzirAnimacoes: boolean;
+  fonteLegivel: boolean;
+  espacamentoTexto: boolean;
+  sublinharLinks: boolean;
+  destacarFoco: boolean;
+  alvosAmpliados: boolean;
 }
 
 export interface ContaFinanceira {

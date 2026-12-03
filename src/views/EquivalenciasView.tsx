@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency, formatEquivalenceValue } from '../services/equivalenceEngine';
+import { HelpTip } from '../components/common/HelpTip';
 
 export const EquivalenciasView: React.FC = () => {
   const {
@@ -70,9 +71,15 @@ export const EquivalenciasView: React.FC = () => {
               MOTOR DE TANGIBILIZAÇÃO
             </span>
           </div>
-          <h1 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
-            Configurador de Equivalências do Mundo Real
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
+              Configurador de Equivalências do Mundo Real
+            </h1>
+            <HelpTip
+              label="Equivalências"
+              text="A equivalência transforma valores em itens que você conhece. Por exemplo, uma despesa de R$ 1.000 pode ser exibida como uma parte do preço de um celular. Isso é apenas uma comparação para facilitar a compreensão."
+            />
+          </div>
           <p className="text-sm text-on-surface-variant mt-1">
             Traduza o fluxo financeiro da sua empresa em objetos tangíveis e compreensíveis.
           </p>
@@ -133,9 +140,15 @@ export const EquivalenciasView: React.FC = () => {
           </div>
 
           <div className="mt-6 pt-2">
-            <label className="text-xs text-on-surface-variant block mb-1 font-medium" htmlFor="select-expense-unit">
-              Alterar unidade métrica de despesa:
-            </label>
+            <div className="flex items-center gap-1 mb-1">
+              <label className="text-xs text-on-surface-variant font-medium" htmlFor="select-expense-unit">
+                Alterar unidade métrica de despesa:
+              </label>
+              <HelpTip
+                label="Unidade de despesa"
+                text="Escolha o item usado para comparar os gastos. A quantidade exibida corresponde ao total de despesas dividido pelo preço de referência desse item."
+              />
+            </div>
             <div className="relative">
               <select
                 id="select-expense-unit"
@@ -194,9 +207,15 @@ export const EquivalenciasView: React.FC = () => {
           </div>
 
           <div className="mt-6 pt-2">
-            <label className="text-xs text-on-surface-variant block mb-1 font-medium" htmlFor="select-profit-unit">
-              Alterar unidade métrica de lucro:
-            </label>
+            <div className="flex items-center gap-1 mb-1">
+              <label className="text-xs text-on-surface-variant font-medium" htmlFor="select-profit-unit">
+                Alterar unidade métrica de lucro:
+              </label>
+              <HelpTip
+                label="Unidade de lucro"
+                text="Escolha o item usado para representar o lucro. A quantidade é uma comparação do lucro líquido com o preço de referência, não uma compra real."
+              />
+            </div>
             <div className="relative">
               <select
                 id="select-profit-unit"
