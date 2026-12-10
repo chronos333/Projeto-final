@@ -1,10 +1,10 @@
 @echo off
-title Finance - Mini Servidor Local
+title Finance - Servidor Completo (Porta 3000)
 
 cd /d "%~dp0"
 
 echo ==================================================
-echo   FINANCE - INICIANDO MINI SERVIDOR LOCAL
+echo   FINANCE - INICIANDO SERVIDOR NA PORTA 3000
 echo ==================================================
 echo.
 
@@ -27,29 +27,33 @@ if %errorlevel% neq 0 (
 )
 
 if not exist "node_modules" (
-    echo [1/2] Pasta node_modules nao encontrada. Instalando dependencias...
-    echo Isso pode levar alguns segundos na primeira execucao.
-    echo.
+    echo [1/3] Pasta node_modules nao encontrada. Instalando dependencias...
     call npm install
     if %errorlevel% neq 0 (
-        echo.
         echo [ERRO] Falha ao instalar dependencias.
         pause
         exit /b 1
     )
-    echo.
 ) else (
-    echo [1/2] Dependencias encontradas.
+    echo [1/3] Dependencias encontradas.
 )
 
-echo [2/2] Iniciando servidor local na porta 3000...
-echo O navegador sera aberto automaticamente em http://localhost:3000
+echo [2/3] Compilando frontend (npm run build)...
+call npm run build
+if %errorlevel% neq 0 (
+    echo [ERRO] Falha ao compilar o projeto.
+    pause
+    exit /b 1
+)
+
+echo [3/3] Iniciando servidor completo (Frontend + API + PostgreSQL) na porta 3000...
+echo Acesse em: http://localhost:3000
 echo Para encerrar o servidor, feche esta janela ou pressione Ctrl+C.
 echo.
 
 start "" cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:3000"
 
-call npm run dev
+call npm run server
 if %errorlevel% neq 0 (
     echo.
     echo [ERRO] O servidor foi encerrado com erro.
