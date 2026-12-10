@@ -15,6 +15,34 @@ const PORT = Number(process.env.PORT || 3000);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Resolve IDs legados (ex: emp_001) para o UUID real no PostgreSQL. */
+async function resolveEmpresaUuid(empresaId) {
+  if (!empresaId) return null;
+  if (UUID_RE.test(empresaId)) return empresaId;
+  if (empresaId === 'emp_001') {
+    const { rows } = await pool.query(
+      "SELECT id FROM public.empresa WHERE cnpj = '00.000.000/0001-00' LIMIT 1"
+    );
+    return rows[0]?.id || null;
+  }
+  return null;
+}
+
+/** Resolve IDs legados de usuário (ex: usr_demo_001) para UUID real. */
+async function resolveUserUuid(userId) {
+  if (!userId) return null;
+  if (UUID_RE.test(userId)) return userId;
+  if (userId === 'usr_demo_001' || userId === 'usr_001') {
+    const { rows } = await pool.query(
+      "SELECT id FROM public.usuario WHERE lower(email) = 'filipe@gmail.com' LIMIT 1"
+    );
+    return rows[0]?.id || null;
+  }
+  return null;
+}
+
 /** Gera salt e hash PBKDF2-SHA256 compatível com o frontend. */
 function hashPassword(senha) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -120,10 +148,9 @@ app.post('/api/auth/login', async (req, res) => {
 
 /** Lista funcionários de uma empresa no PostgreSQL. */
 app.get('/api/users', async (req, res) => {
-  const { empresaId } = req.query;
-  if (!empresaId) return res.status(400).json({ error: 'empresaId é obrigatório' });
-
   try {
+    const empresaId = await resolveEmpresaUuid(String(req.query.empresaId || ''));
+    if (!empresaId) return res.json([]);
     const { rows } = await pool.query(
       `SELECT id, empresa_id AS "empresaId", nome, email, papel
        FROM public.usuario WHERE empresa_id = $1 ORDER BY criado_em ASC`,
@@ -137,8 +164,8 @@ app.get('/api/users', async (req, res) => {
 
 /** Cria funcionário vinculado à empresa no PostgreSQL. */
 app.post('/api/users', async (req, res) => {
-  const { empresaId, nome, email, senha, papel } = req.body;
-  if (!empresaId || !nome || !email || !senha || !papel) {
+  const { empresaId: rawEmpresaId, nome, email, senha, papel } = req.body;
+  if (!rawEmpresaId || !nome || !email || !senha || !papel) {
     return res.status(400).json({ error: 'Campos obrigatórios ausentes.' });
   }
 
@@ -146,6 +173,11 @@ app.post('/api/users', async (req, res) => {
   const { salt, hash } = hashPassword(senha);
 
   try {
+    const empresaId = await resolveEmpresaUuid(rawEmpresaId);
+    if (!empresaId) {
+      return res.status(400).json({ error: 'Sessão local antiga detectada. Saia da conta e entre novamente.' });
+    }
+
     const dup = await pool.query('SELECT id FROM public.usuario WHERE lower(email) = $1', [emailNorm]);
     if (dup.rows.length > 0) {
       return res.status(409).json({ error: 'Já existe um usuário com este e-mail.' });
@@ -165,7 +197,8 @@ app.post('/api/users', async (req, res) => {
 
 /** Atualiza dados ou senha de um usuário da empresa no PostgreSQL. */
 app.put('/api/users/:id', async (req, res) => {
-  const { id } = req.params;
+  const id = await resolveUserUuid(req.params.id);
+  if (!id) return res.status(404).json({ error: 'Usuário não encontrado.' });
   const { nome, email, papel, senha } = req.body;
 
   try {
@@ -197,7 +230,9 @@ app.put('/api/users/:id', async (req, res) => {
 /** Remove usuário do PostgreSQL. */
 app.delete('/api/users/:id', async (req, res) => {
   try {
-    await pool.query('DELETE FROM public.usuario WHERE id = $1', [req.params.id]);
+    const id = await resolveUserUuid(req.params.id);
+    if (!id) return res.status(204).end();
+    await pool.query('DELETE FROM public.usuario WHERE id = $1', [id]);
     return res.status(204).end();
   } catch (err) {
     return res.status(500).json({ error: formatPgError(err) });
@@ -207,9 +242,11 @@ app.delete('/api/users/:id', async (req, res) => {
 /** Lê o estado financeiro compartilhado da empresa no PostgreSQL. */
 app.get('/api/state/:empresaId', async (req, res) => {
   try {
+    const empresaId = await resolveEmpresaUuid(req.params.empresaId);
+    if (!empresaId) return res.json({ estado: null });
     const { rows } = await pool.query(
       'SELECT estado, atualizado_em FROM public.empresa_estado WHERE empresa_id = $1',
-      [req.params.empresaId]
+      [empresaId]
     );
     return res.json(rows[0] || { estado: null });
   } catch (err) {
@@ -225,12 +262,14 @@ app.put('/api/state/:empresaId', async (req, res) => {
   }
 
   try {
+    const empresaId = await resolveEmpresaUuid(req.params.empresaId);
+    if (!empresaId) return res.json({ ok: false });
     await pool.query(
       `INSERT INTO public.empresa_estado (empresa_id, estado, atualizado_em)
        VALUES ($1, $2::jsonb, now())
        ON CONFLICT (empresa_id)
        DO UPDATE SET estado = EXCLUDED.estado, atualizado_em = now()`,
-      [req.params.empresaId, JSON.stringify(estado)]
+      [empresaId, JSON.stringify(estado)]
     );
     return res.json({ ok: true });
   } catch (err) {
@@ -240,10 +279,9 @@ app.put('/api/state/:empresaId', async (req, res) => {
 
 /** Lista solicitações de acesso a dados sensíveis da empresa no PostgreSQL. */
 app.get('/api/acesso-sensivel', async (req, res) => {
-  const { empresaId } = req.query;
-  if (!empresaId) return res.status(400).json({ error: 'empresaId é obrigatório' });
-
   try {
+    const empresaId = await resolveEmpresaUuid(String(req.query.empresaId || ''));
+    if (!empresaId) return res.json([]);
     const { rows } = await pool.query(
       `SELECT s.usuario_id AS "userId", u.nome, u.email, u.papel, s.status,
               s.solicitado_em AS "solicitadoEm", s.decidido_em AS "decididoEm",
@@ -262,10 +300,14 @@ app.get('/api/acesso-sensivel', async (req, res) => {
 
 /** Registra ou reabre solicitação de acesso a dados sensíveis no PostgreSQL. */
 app.post('/api/acesso-sensivel/solicitar', async (req, res) => {
-  const { empresaId, userId } = req.body;
-  if (!empresaId || !userId) return res.status(400).json({ error: 'empresaId e userId são obrigatórios' });
+  const { empresaId: rawEmpresaId, userId: rawUserId } = req.body;
+  if (!rawEmpresaId || !rawUserId) return res.status(400).json({ error: 'empresaId e userId são obrigatórios' });
 
   try {
+    const empresaId = await resolveEmpresaUuid(rawEmpresaId);
+    const userId = await resolveUserUuid(rawUserId);
+    if (!empresaId || !userId) return res.status(400).json({ error: 'Identificador inválido. Entre novamente na conta.' });
+
     const existing = await pool.query(
       'SELECT id FROM public.solicitacao_acesso_sensivel WHERE empresa_id = $1 AND usuario_id = $2 LIMIT 1',
       [empresaId, userId]
@@ -292,13 +334,18 @@ app.post('/api/acesso-sensivel/solicitar', async (req, res) => {
 
 /** Aprova ou nega solicitação de acesso a dados sensíveis no PostgreSQL. */
 app.post('/api/acesso-sensivel/decidir', async (req, res) => {
-  const { empresaId, userId, approved, decididoPor } = req.body;
-  if (!empresaId || !userId || typeof approved !== 'boolean') {
+  const { empresaId: rawEmpresaId, userId: rawUserId, approved, decididoPor: rawDecididoPor } = req.body;
+  if (!rawEmpresaId || !rawUserId || typeof approved !== 'boolean') {
     return res.status(400).json({ error: 'Parâmetros inválidos.' });
   }
 
   const novoStatus = approved ? 'APROVADO' : 'NEGADO';
   try {
+    const empresaId = await resolveEmpresaUuid(rawEmpresaId);
+    const userId = await resolveUserUuid(rawUserId);
+    const decididoPor = await resolveUserUuid(rawDecididoPor);
+    if (!empresaId || !userId) return res.status(400).json({ error: 'Identificador inválido.' });
+
     const existing = await pool.query(
       'SELECT id FROM public.solicitacao_acesso_sensivel WHERE empresa_id = $1 AND usuario_id = $2 LIMIT 1',
       [empresaId, userId]
