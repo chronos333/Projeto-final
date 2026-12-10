@@ -10,8 +10,8 @@ npm test
 
 ## Resumo da última execução
 
-- **Arquivos de teste:** 3 (`passed`)
-- **Total de testes:** 29 (`passed`)
+- **Arquivos de teste:** 5 (`passed`)
+- **Total de testes:** 34 (`passed`)
 - **Comando:** `npm test` (`vitest run`)
 
 ---
@@ -36,3 +36,13 @@ Valida o fluxo de liberações do supervisor (`supervisorApprovalService.ts`):
 - Isolamento multi-tenant dos pedidos por `empresaId`.
 - Aprovação e negação de pedidos pelo supervisor com registro de `avaliadoPorId`, `avaliadoPorNome`, `avaliadoEm` e `observacaoSupervisor`.
 - Retorno `null` ao tentar decidir um `pedidoId` inexistente.
+
+### 4. `src/__tests__/cryptoSecurityService.test.ts` (4 testes)
+Valida o módulo de segurança de ponta (`cryptoSecurityService.ts`):
+- Criptografia e descriptografia autenticada com **AES-GCM 256 bits** e derivação **PBKDF2-SHA256**.
+- Rejeição automática ao usar segredo incorreto ou payload adulterado.
+- Geração e verificação de assinatura **HMAC-SHA256** contra adulteração.
+- Mascaramento LGPD de e-mail e CNPJ.
+
+### 5. `src/__tests__/serverHealth.test.ts` (1 teste)
+Valida a conectividade real do servidor backend (`server/db.mjs`) com o banco **PostgreSQL** (`finance`).
