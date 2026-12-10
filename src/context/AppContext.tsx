@@ -176,10 +176,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     }
 
-    if (serverRes.error && serverRes.error !== 'Servidor indisponível') {
-      return false;
-    }
-
     const account = await authenticateAccount(email, senha);
     if (!account) return false;
     setState(loadAppState(account.id, account));
