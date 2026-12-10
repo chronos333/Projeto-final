@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool, checkDatabaseHealth, ensureDatabaseSetup, formatPgError } from './db.mjs';
@@ -237,6 +238,92 @@ app.put('/api/state/:empresaId', async (req, res) => {
   }
 });
 
+/** Lista solicitações de acesso a dados sensíveis da empresa no PostgreSQL. */
+app.get('/api/acesso-sensivel', async (req, res) => {
+  const { empresaId } = req.query;
+  if (!empresaId) return res.status(400).json({ error: 'empresaId é obrigatório' });
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT s.usuario_id AS "userId", u.nome, u.email, u.papel, s.status,
+              s.solicitado_em AS "solicitadoEm", s.decidido_em AS "decididoEm",
+              s.decidido_por AS "decididoPor"
+       FROM public.solicitacao_acesso_sensivel s
+       JOIN public.usuario u ON u.id = s.usuario_id
+       WHERE s.empresa_id = $1
+       ORDER BY s.solicitado_em DESC`,
+      [empresaId]
+    );
+    return res.json(rows);
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Registra ou reabre solicitação de acesso a dados sensíveis no PostgreSQL. */
+app.post('/api/acesso-sensivel/solicitar', async (req, res) => {
+  const { empresaId, userId } = req.body;
+  if (!empresaId || !userId) return res.status(400).json({ error: 'empresaId e userId são obrigatórios' });
+
+  try {
+    const existing = await pool.query(
+      'SELECT id FROM public.solicitacao_acesso_sensivel WHERE empresa_id = $1 AND usuario_id = $2 LIMIT 1',
+      [empresaId, userId]
+    );
+    if (existing.rows.length > 0) {
+      await pool.query(
+        `UPDATE public.solicitacao_acesso_sensivel
+         SET status = 'PENDENTE', solicitado_em = now(), decidido_em = null, decidido_por = null
+         WHERE id = $1`,
+        [existing.rows[0].id]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO public.solicitacao_acesso_sensivel (empresa_id, usuario_id, status)
+         VALUES ($1, $2, 'PENDENTE')`,
+        [empresaId, userId]
+      );
+    }
+    return res.status(201).json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Aprova ou nega solicitação de acesso a dados sensíveis no PostgreSQL. */
+app.post('/api/acesso-sensivel/decidir', async (req, res) => {
+  const { empresaId, userId, approved, decididoPor } = req.body;
+  if (!empresaId || !userId || typeof approved !== 'boolean') {
+    return res.status(400).json({ error: 'Parâmetros inválidos.' });
+  }
+
+  const novoStatus = approved ? 'APROVADO' : 'NEGADO';
+  try {
+    const existing = await pool.query(
+      'SELECT id FROM public.solicitacao_acesso_sensivel WHERE empresa_id = $1 AND usuario_id = $2 LIMIT 1',
+      [empresaId, userId]
+    );
+    if (existing.rows.length > 0) {
+      await pool.query(
+        `UPDATE public.solicitacao_acesso_sensivel
+         SET status = $1, decidido_em = now(), decidido_por = $2
+         WHERE id = $3`,
+        [novoStatus, decididoPor || null, existing.rows[0].id]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO public.solicitacao_acesso_sensivel
+         (empresa_id, usuario_id, status, decidido_em, decidido_por)
+         VALUES ($1, $2, $3, now(), $4)`,
+        [empresaId, userId, novoStatus, decididoPor || null]
+      );
+    }
+    return res.json({ ok: true, status: novoStatus });
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
 /** Lista lançamentos da empresa no PostgreSQL. */
 app.get('/api/lancamentos', async (req, res) => {
   const { empresaId } = req.query;
@@ -309,6 +396,14 @@ if (process.env.NODE_ENV !== 'test') {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor Finance rodando na porta ${PORT} (0.0.0.0)`);
+    const nets = os.networkInterfaces();
+    for (const ifaces of Object.values(nets)) {
+      for (const info of ifaces || []) {
+        if (info.family === 'IPv4' && !info.internal) {
+          console.log(`Acesse na rede pelo seu IP: http://${info.address}:${PORT}`);
+        }
+      }
+    }
   });
 }
 

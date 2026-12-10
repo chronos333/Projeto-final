@@ -46,12 +46,15 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
+for /f "delims=" %%i in ('powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1 -ExpandProperty IPAddress)"') do set "LOCAL_IP=%%i"
+if "%LOCAL_IP%"=="" set "LOCAL_IP=127.0.0.1"
+
 echo [3/3] Iniciando servidor completo (Frontend + API + PostgreSQL) na porta 3000...
-echo Acesse em: http://localhost:3000
+echo Acesse na rede pelo seu IP: http://%LOCAL_IP%:3000
 echo Para encerrar o servidor, feche esta janela ou pressione Ctrl+C.
 echo.
 
-start "" cmd /c "timeout /t 3 /nobreak >nul && start http://localhost:3000"
+start "" cmd /c "timeout /t 3 /nobreak >nul && start http://%LOCAL_IP%:3000"
 
 call npm run server
 if %errorlevel% neq 0 (
