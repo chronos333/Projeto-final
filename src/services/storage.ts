@@ -692,9 +692,11 @@ function copyToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return buffer;
 }
 
+import { pbkdf2Sha256Fallback } from './pbkdf2Fallback';
+
 async function derivePasswordHash(password: string, salt: Uint8Array): Promise<Uint8Array> {
   if (!globalThis.crypto?.subtle) {
-    throw new Error('Este navegador não oferece suporte à proteção de senha necessária.');
+    return pbkdf2Sha256Fallback(password, salt, PASSWORD_HASH_ITERATIONS);
   }
 
   const key = await crypto.subtle.importKey(
@@ -713,11 +715,12 @@ async function derivePasswordHash(password: string, salt: Uint8Array): Promise<U
 }
 
 async function createPasswordCredentials(password: string): Promise<{ senhaHash: string; senhaSalt: string }> {
-  if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) {
-    throw new Error('Este navegador não oferece suporte à proteção de senha necessária.');
+  const salt = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(salt);
+  } else {
+    for (let i = 0; i < 16; i += 1) salt[i] = Math.floor(Math.random() * 256);
   }
-
-  const salt = crypto.getRandomValues(new Uint8Array(16));
   const hash = await derivePasswordHash(password, salt);
   return {
     senhaHash: bytesToHex(hash),
