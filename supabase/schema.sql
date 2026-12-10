@@ -27,6 +27,11 @@ create table if not exists public.usuario (
     tamanho_fonte integer not null default 100 check (tamanho_fonte in (100, 125, 150)),
     tema varchar(20) not null default 'ESCURO' check (tema in ('CLARO', 'ESCURO', 'ALTO_CONTRASTE')),
     reduzir_animacoes boolean not null default false,
+    fonte_legivel boolean not null default false,
+    espacamento_texto boolean not null default false,
+    sublinhar_links boolean not null default false,
+    destacar_foco boolean not null default false,
+    alvos_ampliados boolean not null default false,
     criado_em timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -99,6 +104,7 @@ create table if not exists public.relatorio (
     empresa_id uuid not null references public.empresa(id) on delete cascade,
     periodo_inicio date not null,
     periodo_fim date not null,
+    titulo varchar(255) not null default 'Relatório Financeiro',
     lucro_atual numeric(15, 2) not null,
     lucro_anterior numeric(15, 2) not null,
     receita_total numeric(15, 2) not null default 0.00,
@@ -106,6 +112,8 @@ create table if not exists public.relatorio (
     variacao_percentual numeric(6, 2) not null default 0.00,
     equivalencia_lucro_texto varchar(255),
     analise text not null, -- Análise causal com dicas em linguagem simples
+    causas jsonb not null default '[]'::jsonb,
+    dicas_praticas jsonb not null default '[]'::jsonb,
     dados_agregados jsonb default '{}'::jsonb, -- Anonimização e LGPD conforme RNF04
     gerado_em timestamp with time zone default timezone('utc'::text, now()) not null
 );
@@ -135,9 +143,31 @@ create policy "Acesso a empresa do usuario logado"
     on public.empresa for select
     using (id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
 
+create policy "Atualizacao da empresa apenas por ADMIN"
+    on public.empresa for update
+    using (
+        id in (
+            select empresa_id from public.usuario
+            where usuario.id = auth.uid() and usuario.papel = 'ADMIN'
+        )
+    );
+
 create policy "Acesso aos usuarios da mesma empresa"
     on public.usuario for select
     using (empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
+
+create policy "Usuario atualiza seu proprio perfil e acessibilidade"
+    on public.usuario for update
+    using (id = auth.uid());
+
+create policy "ADMIN gerencia usuarios da empresa"
+    on public.usuario for all
+    using (
+        empresa_id in (
+            select empresa_id from public.usuario
+            where usuario.id = auth.uid() and usuario.papel = 'ADMIN'
+        )
+    );
 
 create policy "Acesso a contas da empresa"
     on public.conta_financeira for all
@@ -151,9 +181,14 @@ create policy "Acesso a lancamentos da empresa"
     on public.lancamento for all
     using (empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
 
-create policy "Acesso a itens de equivalencia padrao ou da empresa"
-    on public.item_equivalencia for all
+create policy "Leitura de itens de equivalencia padrao ou da empresa"
+    on public.item_equivalencia for select
     using (empresa_id is null or empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
+
+create policy "Gerenciamento de itens de equivalencia da empresa"
+    on public.item_equivalencia for all
+    using (empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()))
+    with check (empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
 
 create policy "Acesso a config equivalencia da empresa"
     on public.config_equivalencia for all
@@ -217,6 +252,99 @@ alter table public.confirmacao_sensivel enable row level security;
 create policy "Usuario acessa apenas suas confirmacoes"
     on public.confirmacao_sensivel for all
     using (usuario_id = auth.uid());
+
+-- ==============================================================================
+-- 11. TABELA SOLICITACAO_ACESSO_SENSIVEL (CONTROLE DE ACESSO A DADOS SENSÍVEIS)
+-- ==============================================================================
+create table if not exists public.solicitacao_acesso_sensivel (
+    id uuid primary key default gen_random_uuid(),
+    empresa_id uuid not null references public.empresa(id) on delete cascade,
+    usuario_id uuid not null references public.usuario(id) on delete cascade,
+    status varchar(20) not null default 'PENDENTE' check (status in ('PENDENTE', 'APROVADO', 'NEGADO')),
+    solicitado_em timestamp with time zone default timezone('utc'::text, now()) not null,
+    decidido_em timestamp with time zone,
+    decidido_por uuid references public.usuario(id) on delete set null
+);
+
+create index if not exists idx_solicitacao_acesso_empresa_status
+    on public.solicitacao_acesso_sensivel (empresa_id, status);
+
+alter table public.solicitacao_acesso_sensivel enable row level security;
+
+create policy "Usuario visualiza suas solicitacoes e ADMIN visualiza todas da empresa"
+    on public.solicitacao_acesso_sensivel for select
+    using (
+        usuario_id = auth.uid()
+        or empresa_id in (
+            select empresa_id from public.usuario
+            where usuario.id = auth.uid() and usuario.papel = 'ADMIN'
+        )
+    );
+
+create policy "Usuario cria sua propria solicitacao de acesso"
+    on public.solicitacao_acesso_sensivel for insert
+    with check (
+        usuario_id = auth.uid()
+        and empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid())
+    );
+
+create policy "ADMIN decide solicitacoes de acesso da empresa"
+    on public.solicitacao_acesso_sensivel for update
+    using (
+        empresa_id in (
+            select empresa_id from public.usuario
+            where usuario.id = auth.uid() and usuario.papel = 'ADMIN'
+        )
+    );
+
+-- ==============================================================================
+-- 12. TABELA PEDIDO_LIBERACAO_SUPERVISOR (APROVAÇÃO DE OPERAÇÕES CRÍTICAS)
+-- ==============================================================================
+create table if not exists public.pedido_liberacao_supervisor (
+    id uuid primary key default gen_random_uuid(),
+    empresa_id uuid not null references public.empresa(id) on delete cascade,
+    solicitante_id uuid not null references public.usuario(id) on delete cascade,
+    tipo_operacao varchar(50) not null check (tipo_operacao in (
+        'MOVIMENTACAO_ALTO_VALOR',
+        'EXCLUSAO_LANCAMENTO',
+        'EXPORTACAO_DADOS_SENSIVEIS',
+        'ALTERACAO_CONTA_CATEGORIA',
+        'OUTRA'
+    )),
+    titulo varchar(255) not null,
+    justificativa text not null,
+    valor_envolvido numeric(15, 2),
+    status varchar(20) not null default 'PENDENTE' check (status in ('PENDENTE', 'APROVADO', 'NEGADO')),
+    criado_em timestamp with time zone default timezone('utc'::text, now()) not null,
+    avaliado_por_id uuid references public.usuario(id) on delete set null,
+    avaliado_em timestamp with time zone,
+    observacao_supervisor text
+);
+
+create index if not exists idx_pedido_supervisor_empresa_status
+    on public.pedido_liberacao_supervisor (empresa_id, status, criado_em desc);
+
+alter table public.pedido_liberacao_supervisor enable row level security;
+
+create policy "Acesso a pedidos de liberacao da empresa"
+    on public.pedido_liberacao_supervisor for select
+    using (empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid()));
+
+create policy "Usuario cria pedido de liberacao na empresa"
+    on public.pedido_liberacao_supervisor for insert
+    with check (
+        solicitante_id = auth.uid()
+        and empresa_id in (select empresa_id from public.usuario where usuario.id = auth.uid())
+    );
+
+create policy "ADMIN avalia pedidos de liberacao da empresa"
+    on public.pedido_liberacao_supervisor for update
+    using (
+        empresa_id in (
+            select empresa_id from public.usuario
+            where usuario.id = auth.uid() and usuario.papel = 'ADMIN'
+        )
+    );
 
 -- ==============================================================================
 -- SEED DE DADOS INICIAIS (CATÁLOGO PADRÃO DE EQUIVALÊNCIAS - RF09)
