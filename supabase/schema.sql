@@ -344,6 +344,15 @@ create table if not exists public.pedido_liberacao_supervisor (
 create index if not exists idx_pedido_supervisor_empresa_status
     on public.pedido_liberacao_supervisor (empresa_id, status, criado_em desc);
 
+-- ==============================================================================
+-- 13. TABELA EMPRESA_ESTADO (SINCRONIZAÇÃO MULTIUSUÁRIO EM TEMPO REAL)
+-- ==============================================================================
+create table if not exists public.empresa_estado (
+    empresa_id uuid primary key references public.empresa(id) on delete cascade,
+    estado jsonb not null default '{}'::jsonb,
+    atualizado_em timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
 alter table public.pedido_liberacao_supervisor enable row level security;
 
 create policy "Acesso a pedidos de liberacao da empresa"

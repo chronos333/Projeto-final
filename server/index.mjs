@@ -2,51 +2,72 @@
 import express from 'express';
 import cors from 'cors';
 import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { pool, checkDatabaseHealth } from './db.mjs';
+import { pool, checkDatabaseHealth, ensureDatabaseSetup, formatPgError } from './db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
+
+/** Gera salt e hash PBKDF2-SHA256 compatível com o frontend. */
+function hashPassword(senha) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(senha, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex');
+  return { salt, hash };
+}
 
 /** Verifica saúde da API e conexão com o PostgreSQL. */
 app.get('/api/health', async (_req, res) => {
   try {
+    await ensureDatabaseSetup();
     const dbOk = await checkDatabaseHealth();
     res.json({ status: 'ok', database: dbOk ? 'connected' : 'error' });
   } catch (err) {
-    res.status(500).json({ status: 'error', message: err instanceof Error ? err.message : 'Erro DB' });
+    res.status(500).json({ status: 'error', message: formatPgError(err) });
   }
 });
 
-/** Cadastra empresa + usuário ADMIN no PostgreSQL com hash PBKDF2-SHA256. */
+/** Cadastra empresa + usuário ADMIN no PostgreSQL. */
 app.post('/api/auth/register', async (req, res) => {
-  const { nome, email, senha, empresaNome, cnpj } = req.body;
+  const { nome, email, senha, empresaNome, cnpj, regimeTributario } = req.body;
   if (!nome || !email || !senha || !empresaNome || !cnpj) {
     return res.status(400).json({ error: 'Preencha todos os campos obrigatórios.' });
   }
 
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.pbkdf2Sync(senha, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex');
+  const emailNorm = email.trim().toLowerCase();
+  const cnpjNorm = cnpj.trim();
+  const { salt, hash } = hashPassword(senha);
 
   try {
+    const dupEmail = await pool.query('SELECT id FROM public.usuario WHERE lower(email) = $1', [emailNorm]);
+    if (dupEmail.rows.length > 0) {
+      return res.status(409).json({ error: 'Já existe uma conta cadastrada com este e-mail.' });
+    }
+
+    const dupCnpj = await pool.query('SELECT id FROM public.empresa WHERE cnpj = $1', [cnpjNorm]);
+    if (dupCnpj.rows.length > 0) {
+      return res.status(409).json({ error: 'Já existe uma empresa cadastrada com este CNPJ.' });
+    }
+
     const emp = await pool.query(
-      'INSERT INTO public.empresa (nome, cnpj) VALUES ($1, $2) RETURNING *',
-      [empresaNome.trim(), cnpj.trim()]
+      `INSERT INTO public.empresa (nome, cnpj, regime_tributario)
+       VALUES ($1, $2, $3) RETURNING *`,
+      [empresaNome.trim(), cnpjNorm, regimeTributario || 'SIMPLES_NACIONAL']
     );
     const usr = await pool.query(
       `INSERT INTO public.usuario (empresa_id, nome, email, senha_hash, senha_salt, papel)
        VALUES ($1, $2, $3, $4, $5, 'ADMIN')
        RETURNING id, empresa_id, nome, email, papel`,
-      [emp.rows[0].id, nome.trim(), email.trim().toLowerCase(), hash, salt]
+      [emp.rows[0].id, nome.trim(), emailNorm, hash, salt]
     );
     return res.status(201).json({ usuario: usr.rows[0], empresa: emp.rows[0] });
   } catch (err) {
-    return res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao cadastrar' });
+    return res.status(500).json({ error: formatPgError(err) });
   }
 });
 
@@ -59,7 +80,7 @@ app.post('/api/auth/login', async (req, res) => {
 
   try {
     const { rows } = await pool.query(
-      `SELECT u.*, e.nome AS empresa_nome, e.cnpj AS empresa_cnpj
+      `SELECT u.*, e.nome AS empresa_nome, e.cnpj AS empresa_cnpj, e.regime_tributario
        FROM public.usuario u
        JOIN public.empresa e ON e.id = u.empresa_id
        WHERE lower(u.email) = lower($1) LIMIT 1`,
@@ -88,10 +109,131 @@ app.post('/api/auth/login', async (req, res) => {
         id: user.empresa_id,
         nome: user.empresa_nome,
         cnpj: user.empresa_cnpj,
+        regimeTributario: user.regime_tributario || 'SIMPLES_NACIONAL',
       },
     });
   } catch (err) {
-    return res.status(500).json({ error: err instanceof Error ? err.message : 'Erro no login' });
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Lista funcionários de uma empresa no PostgreSQL. */
+app.get('/api/users', async (req, res) => {
+  const { empresaId } = req.query;
+  if (!empresaId) return res.status(400).json({ error: 'empresaId é obrigatório' });
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, empresa_id AS "empresaId", nome, email, papel
+       FROM public.usuario WHERE empresa_id = $1 ORDER BY criado_em ASC`,
+      [empresaId]
+    );
+    return res.json(rows);
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Cria funcionário vinculado à empresa no PostgreSQL. */
+app.post('/api/users', async (req, res) => {
+  const { empresaId, nome, email, senha, papel } = req.body;
+  if (!empresaId || !nome || !email || !senha || !papel) {
+    return res.status(400).json({ error: 'Campos obrigatórios ausentes.' });
+  }
+
+  const emailNorm = email.trim().toLowerCase();
+  const { salt, hash } = hashPassword(senha);
+
+  try {
+    const dup = await pool.query('SELECT id FROM public.usuario WHERE lower(email) = $1', [emailNorm]);
+    if (dup.rows.length > 0) {
+      return res.status(409).json({ error: 'Já existe um usuário com este e-mail.' });
+    }
+
+    const { rows } = await pool.query(
+      `INSERT INTO public.usuario (empresa_id, nome, email, senha_hash, senha_salt, papel)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, empresa_id AS "empresaId", nome, email, papel`,
+      [empresaId, nome.trim(), emailNorm, hash, salt, papel]
+    );
+    return res.status(201).json(rows[0]);
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Atualiza dados ou senha de um usuário da empresa no PostgreSQL. */
+app.put('/api/users/:id', async (req, res) => {
+  const { id } = req.params;
+  const { nome, email, papel, senha } = req.body;
+
+  try {
+    const current = await pool.query('SELECT * FROM public.usuario WHERE id = $1', [id]);
+    if (current.rows.length === 0) return res.status(404).json({ error: 'Usuário não encontrado.' });
+
+    const prev = current.rows[0];
+    let senhaHash = prev.senha_hash;
+    let senhaSalt = prev.senha_salt;
+    if (senha) {
+      const creds = hashPassword(senha);
+      senhaHash = creds.hash;
+      senhaSalt = creds.salt;
+    }
+
+    const { rows } = await pool.query(
+      `UPDATE public.usuario
+       SET nome = $1, email = $2, papel = $3, senha_hash = $4, senha_salt = $5
+       WHERE id = $6
+       RETURNING id, empresa_id AS "empresaId", nome, email, papel`,
+      [nome?.trim() || prev.nome, email?.trim().toLowerCase() || prev.email, papel || prev.papel, senhaHash, senhaSalt, id]
+    );
+    return res.json(rows[0]);
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Remove usuário do PostgreSQL. */
+app.delete('/api/users/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM public.usuario WHERE id = $1', [req.params.id]);
+    return res.status(204).end();
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Lê o estado financeiro compartilhado da empresa no PostgreSQL. */
+app.get('/api/state/:empresaId', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT estado, atualizado_em FROM public.empresa_estado WHERE empresa_id = $1',
+      [req.params.empresaId]
+    );
+    return res.json(rows[0] || { estado: null });
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
+  }
+});
+
+/** Salva o estado financeiro compartilhado da empresa no PostgreSQL. */
+app.put('/api/state/:empresaId', async (req, res) => {
+  const { estado } = req.body;
+  if (!estado || typeof estado !== 'object') {
+    return res.status(400).json({ error: 'Estado inválido.' });
+  }
+
+  try {
+    await pool.query(
+      `INSERT INTO public.empresa_estado (empresa_id, estado, atualizado_em)
+       VALUES ($1, $2::jsonb, now())
+       ON CONFLICT (empresa_id)
+       DO UPDATE SET estado = EXCLUDED.estado, atualizado_em = now()`,
+      [req.params.empresaId, JSON.stringify(estado)]
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: formatPgError(err) });
   }
 });
 
@@ -107,7 +249,7 @@ app.get('/api/lancamentos', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
-    return res.status(500).json({ error: err instanceof Error ? err.message : 'Erro ao listar' });
+    return res.status(500).json({ error: formatPgError(err) });
   }
 });
 
@@ -128,7 +270,7 @@ app.post('/api/lancamentos', async (req, res) => {
     );
     return res.status(201).json(rows[0]);
   } catch (err) {
-    return res.status(500).json({ error: err instanceof Error ? err.message : 'Erro ao criar lançamento' });
+    return res.status(500).json({ error: formatPgError(err) });
   }
 });
 
@@ -144,15 +286,27 @@ app.get('/api/pedidos-supervisor', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
-    return res.status(500).json({ error: err instanceof Error ? err.message : 'Erro ao listar pedidos' });
+    return res.status(500).json({ error: formatPgError(err) });
   }
 });
 
 /** Serve o frontend compilado (dist/) quando em produção. */
 const distPath = path.resolve(__dirname, '..', 'dist');
 app.use(express.static(distPath));
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+  const indexFile = path.join(distPath, 'index.html');
+  if (fs.existsSync(indexFile)) {
+    return res.sendFile(indexFile);
+  }
+  return res.status(404).send('Build do frontend não encontrado. Execute npm run build.');
+});
 
 if (process.env.NODE_ENV !== 'test') {
+  ensureDatabaseSetup()
+    .then(() => console.log('PostgreSQL sincronizado com sucesso.'))
+    .catch((err) => console.error('Aviso ao inicializar PostgreSQL:', formatPgError(err)));
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor Finance rodando na porta ${PORT} (0.0.0.0)`);
   });

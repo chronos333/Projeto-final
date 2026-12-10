@@ -46,7 +46,7 @@ Valida o módulo de segurança de ponta (`cryptoSecurityService.ts`):
 - Mascaramento LGPD de e-mail e CNPJ.
 
 ### 5. `src/__tests__/serverHealth.test.ts` (1 teste)
-Valida a conectividade real do servidor backend (`server/db.mjs`) com o banco **PostgreSQL** (`finance`).
+Valida a inicialização automática de schema/conta demo (`ensureDatabaseSetup`) e a conectividade real do servidor backend (`server/db.mjs`) com o banco **PostgreSQL** (`finance`).
 
 ### 6. `src/__tests__/thiagoService.test.ts` (3 testes)
 Valida a segurança anti-vazamento da IA do Thiago (`thiagoService.ts`):
