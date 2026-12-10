@@ -39,6 +39,8 @@ create table if not exists public.usuario (
     empresa_id uuid not null references public.empresa(id) on delete cascade,
     nome varchar(255) not null,
     email varchar(255) unique not null,
+    senha_hash varchar(128),
+    senha_salt varchar(64),
     papel varchar(20) not null default 'ADMIN' check (papel in ('ADMIN', 'FINANCEIRO', 'LEITOR')),
     tamanho_fonte integer not null default 100 check (tamanho_fonte in (100, 125, 150)),
     tema varchar(20) not null default 'ESCURO' check (tema in ('CLARO', 'ESCURO', 'ALTO_CONTRASTE')),

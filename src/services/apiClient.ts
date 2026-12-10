@@ -25,3 +25,39 @@ export async function fetchLancamentosFromServer(empresaId: string): Promise<unk
     return null;
   }
 }
+
+/** Cadastra empresa e usuário ADMIN no servidor PostgreSQL. */
+export async function registerOnServer(payload: {
+  nome: string;
+  email: string;
+  senha: string;
+  empresaNome: string;
+  cnpj: string;
+}): Promise<{ ok: boolean; data?: unknown; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { ok: true, data } : { ok: false, error: data.error || 'Erro ao cadastrar' };
+  } catch {
+    return { ok: false, error: 'Servidor indisponível' };
+  }
+}
+
+/** Autentica usuário no servidor PostgreSQL. */
+export async function loginOnServer(email: string, senha: string): Promise<{ ok: boolean; data?: unknown; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, senha }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { ok: true, data } : { ok: false, error: data.error || 'E-mail ou senha incorretos' };
+  } catch {
+    return { ok: false, error: 'Servidor indisponível' };
+  }
+}
