@@ -21,8 +21,18 @@ import {
   getCompanyStorageKey,
   requestSensitiveDataAccess,
   decideSensitiveDataAccess,
+  upsertLocalAuthMirror,
 } from '../services/storage';
-import { loginOnServer, registerOnServer } from '../services/apiClient';
+import {
+  loginOnServer,
+  registerOnServer,
+  fetchUsersFromServer,
+  createUserOnServer,
+  updateUserOnServer,
+  deleteUserOnServer,
+  fetchCompanyStateFromServer,
+  saveCompanyStateOnServer,
+} from '../services/apiClient';
 import {
   Tema,
   PapelUsuario,
@@ -141,15 +151,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       setCompanyUsers([]);
     }
+    void fetchUsersFromServer(state.empresa.id).then((serverUsers) => {
+      if (serverUsers && serverUsers.length > 0) {
+        setCompanyUsers(serverUsers);
+      }
+    });
   }, [authenticatedUserId, state.empresa.id, state.usuario.papel]);
 
   useEffect(() => {
     refreshCompanyUsers();
   }, [refreshCompanyUsers]);
 
-  // Salva os dados da empresa e as preferências pessoais do usuário autenticado.
+  // Salva os dados da empresa e as preferências pessoais local e no PostgreSQL.
   useEffect(() => {
-    if (authenticatedUserId) saveAppState(state, authenticatedUserId);
+    if (!authenticatedUserId) return;
+    saveAppState(state, authenticatedUserId);
+
+    const timer = window.setTimeout(() => {
+      const sharedState = {
+        empresa: state.empresa,
+        contas: state.contas,
+        categorias: state.categorias,
+        lancamentos: state.lancamentos,
+        itensEquivalencia: state.itensEquivalencia,
+        configsEquivalencia: state.configsEquivalencia,
+        relatorios: state.relatorios,
+        metaLucroUnidades: state.metaLucroUnidades,
+        solicitacoesAcessoSensivel: state.solicitacoesAcessoSensivel,
+      };
+      void saveCompanyStateOnServer(state.empresa.id, sharedState);
+    }, 400);
+
+    return () => window.clearTimeout(timer);
   }, [state, authenticatedUserId]);
 
   const login = async (email: string, senha: string): Promise<boolean> => {
@@ -157,7 +190,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (serverRes.ok && serverRes.data) {
       const { usuario, empresa } = serverRes.data as {
         usuario: { id: string; empresaId: string; nome: string; email: string; papel: 'ADMIN' | 'FINANCEIRO' | 'LEITOR' };
-        empresa: { id: string; nome: string; cnpj: string };
+        empresa: { id: string; nome: string; cnpj: string; regimeTributario?: Empresa['regimeTributario'] };
       };
       const account: AuthAccount = {
         id: usuario.id,
@@ -167,9 +200,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         papel: usuario.papel,
         nomeEmpresa: empresa.nome,
         cnpj: empresa.cnpj,
-        regimeTributario: 'SIMPLES_NACIONAL',
+        regimeTributario: empresa.regimeTributario || 'SIMPLES_NACIONAL',
       };
-      setState(loadAppState(account.id, account));
+      upsertLocalAuthMirror(account);
+      let nextState = loadAppState(account.id, account);
+      const remoteState = await fetchCompanyStateFromServer(account.empresaId);
+      if (remoteState) {
+        nextState = { ...nextState, ...(remoteState as Partial<AppState>), usuario: nextState.usuario };
+      }
+      setState(nextState);
       saveAuthSession(account.id);
       setAuthenticatedUserId(account.id);
       setCurrentViewState('painel-geral');
@@ -192,8 +231,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       senha: details.senha,
       empresaNome: details.nomeEmpresa,
       cnpj: details.cnpj,
+      regimeTributario: details.regimeTributario,
     });
-    if (!serverRes.ok && serverRes.error && serverRes.error !== 'Servidor indisponível') {
+    if (serverRes.ok && serverRes.data) {
+      const { usuario, empresa } = serverRes.data as {
+        usuario: { id: string; empresa_id: string; nome: string; email: string; papel: PapelUsuario };
+        empresa: { id: string; nome: string; cnpj: string; regime_tributario?: Empresa['regimeTributario'] };
+      };
+      const account: AuthAccount = {
+        id: usuario.id,
+        empresaId: usuario.empresa_id || empresa.id,
+        nome: usuario.nome,
+        email: usuario.email,
+        papel: usuario.papel,
+        nomeEmpresa: empresa.nome,
+        cnpj: empresa.cnpj,
+        regimeTributario: empresa.regime_tributario || details.regimeTributario,
+      };
+      upsertLocalAuthMirror(account);
+      loadAppState(account.id, account);
+      return;
+    }
+    if (serverRes.error && serverRes.error !== 'Servidor indisponível') {
       throw new Error(serverRes.error);
     }
     const account = await createAccount(details);
@@ -514,11 +573,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isAdmin || !authenticatedUserId) {
       throw new Error('Acesso negado: apenas administradores podem gerenciar contas de usuários.');
     }
-    const actor = getAuthAccounts().find((entry) => entry.id === authenticatedUserId);
-    if (!actor || actor.papel !== 'ADMIN') {
-      throw new Error('Acesso negado: apenas administradores podem gerenciar contas de usuários.');
+    const found = getAuthAccounts().find((entry) => entry.id === authenticatedUserId);
+    if (found && found.papel === 'ADMIN') {
+      return found;
     }
-    return actor;
+    if (state.usuario.id === authenticatedUserId && state.usuario.papel === 'ADMIN') {
+      return {
+        id: state.usuario.id,
+        empresaId: state.empresa.id,
+        nome: state.usuario.nome,
+        email: state.usuario.email,
+        papel: state.usuario.papel,
+        nomeEmpresa: state.empresa.nome,
+        cnpj: state.empresa.cnpj,
+        regimeTributario: state.empresa.regimeTributario,
+      };
+    }
+    throw new Error('Acesso negado: apenas administradores podem gerenciar contas de usuários.');
   };
 
   const createEmployee = async (input: {
@@ -528,6 +599,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     papel: PapelUsuario;
   }): Promise<CompanyUserSummary> => {
     const actor = getActorAccount();
+    const serverRes = await createUserOnServer({
+      empresaId: actor.empresaId,
+      nome: input.nome,
+      email: input.email,
+      senha: input.senha,
+      papel: input.papel,
+    });
+    if (serverRes.ok && serverRes.data) {
+      upsertLocalAuthMirror({
+        ...serverRes.data,
+        nomeEmpresa: actor.nomeEmpresa,
+        cnpj: actor.cnpj,
+        regimeTributario: actor.regimeTributario,
+      });
+      refreshCompanyUsers();
+      return serverRes.data;
+    }
+    if (serverRes.error && serverRes.error !== 'Servidor indisponível') {
+      throw new Error(serverRes.error);
+    }
     const created = await createEmployeeAccount(actor, input);
     refreshCompanyUsers();
     return created;
@@ -538,7 +629,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updates: { nome?: string; email?: string; papel?: PapelUsuario; senha?: string }
   ): Promise<CompanyUserSummary> => {
     const actor = getActorAccount();
-    const updated = await updateEmployeeAccount(actor, targetUserId, updates);
+    const serverOk = await updateUserOnServer(targetUserId, updates);
+    let updated: CompanyUserSummary;
+    try {
+      updated = await updateEmployeeAccount(actor, targetUserId, updates);
+    } catch (err) {
+      if (!serverOk) throw err;
+      const existing = companyUsers.find((u) => u.id === targetUserId);
+      updated = {
+        id: targetUserId,
+        empresaId: actor.empresaId,
+        nome: updates.nome?.trim() || existing?.nome || '',
+        email: updates.email?.trim().toLowerCase() || existing?.email || '',
+        papel: updates.papel || existing?.papel || 'LEITOR',
+      };
+    }
     setState((prev) => ({
       ...prev,
       usuario: targetUserId === actor.id
@@ -556,7 +661,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteEmployee = (targetUserId: string): void => {
     const actor = getActorAccount();
-    deleteEmployeeAccount(actor, targetUserId);
+    void deleteUserOnServer(targetUserId);
+    try {
+      deleteEmployeeAccount(actor, targetUserId);
+    } catch {
+      // Usuário pode existir apenas no PostgreSQL
+    }
     setState((prev) => ({
       ...prev,
       solicitacoesAcessoSensivel: (prev.solicitacoesAcessoSensivel ?? [])
@@ -569,10 +679,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!authenticatedUserId) {
       throw new Error('Entre na sua conta antes de solicitar acesso.');
     }
-    const requester = getAuthAccounts().find((account) => account.id === authenticatedUserId);
-    if (!requester) {
-      throw new Error('Não foi possível localizar a conta autenticada.');
-    }
+    const requester: AuthAccount = getAuthAccounts().find((account) => account.id === authenticatedUserId) || {
+      id: state.usuario.id,
+      empresaId: state.empresa.id,
+      nome: state.usuario.nome,
+      email: state.usuario.email,
+      papel: state.usuario.papel,
+      nomeEmpresa: state.empresa.nome,
+      cnpj: state.empresa.cnpj,
+      regimeTributario: state.empresa.regimeTributario,
+    };
     setState(requestSensitiveDataAccess(state, requester));
   };
 

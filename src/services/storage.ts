@@ -677,6 +677,20 @@ export function getAuthAccounts(): AuthAccount[] {
   }
 }
 
+/** Espelha uma conta autenticada pelo servidor no cache local para recarregamentos e acesso offline. */
+export function upsertLocalAuthMirror(account: AuthAccount): void {
+  try {
+    const stored = localStorage.getItem(AUTH_ACCOUNTS_KEY);
+    const list: AuthAccount[] = stored ? JSON.parse(stored) : [];
+    const filtered = list.filter(
+      (item) => item.id !== account.id && item.email.toLowerCase() !== account.email.toLowerCase()
+    );
+    localStorage.setItem(AUTH_ACCOUNTS_KEY, JSON.stringify([...filtered, account]));
+  } catch {
+    // Ignora falha de escrita em cache local
+  }
+}
+
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
