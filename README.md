@@ -215,7 +215,17 @@ erDiagram
 
 ---
 
-## 6. Estrutura de Arquivos Implementada
+### Execução rápida no Windows (1 clique)
+
+Você pode iniciar o projeto em qualquer máquina Windows (com Node.js 18+ instalado) apenas clicando duas vezes no arquivo:
+
+```text
+iniciar-servidor.bat
+```
+
+Ele verifica o Node.js, instala as dependências automaticamente na primeira execução (`npm install`), inicia o servidor local na porta `3000` e abre o navegador em `http://localhost:3000`.
+
+### Requisitos
 
 ```
 ├── .gitignore
@@ -302,7 +312,57 @@ Na tela de login, use:
 - **E-mail:** `filipe@gmail.com`
 - **Senha:** `123456`
 
-Também é possível criar uma outra conta pela opção **Criar conta**. O cadastro inicial cria uma empresa e seu primeiro usuário administrador.
+Também é possível criar uma conta de demonstração pela opção **Criar conta**. O cadastro inicial cria uma empresa e seu primeiro usuário administrador.
+
+## Comandos disponíveis
+
+| Comando | Para que serve |
+|---|---|
+| `npm run dev` | Inicia o servidor de desenvolvimento na porta 3000. |
+| `npm test` | Executa os testes automatizados com Vitest. |
+| `npm run build` | Verifica os tipos TypeScript e gera a versão de produção. |
+| `npm run preview` | Abre localmente a versão de produção gerada pelo build. |
+
+## Como os dados e os relatórios funcionam
+
+- **Armazenamento:** contas, dados financeiros e preferências são mantidos no `localStorage` do navegador. Eles não são sincronizados entre computadores ou navegadores.
+- **Autenticação:** login e cadastro são locais e servem para demonstração; não há um serviço de autenticação conectado. Senhas de contas cadastradas usam PBKDF2 com salt individual. Senhas antigas em texto puro são migradas após um login correto; a conta demo continua usando a credencial pública `123456`.
+- **Sessão:** o acesso é encerrado automaticamente após 15 minutos sem atividade.
+- **Relatórios e Thiago (IA):** os relatórios comparativos calculam variações com regras locais e, na tela **Relatórios IA**, integram-se automaticamente ao agente Thiago via webhook n8n (`VITE_THIAGO_WEBHOOK_URL`, padrão `http://localhost:5678/webhook/thiago-finance`) para gerar análises e dicas baseadas nos números do relatório ativo.
+- **Indicadores fiscais:** são estimativas para acompanhamento e não substituem orientação contábil. O cálculo atual cobre MEI e Simples Nacional; confirme os valores e regras aplicáveis com um profissional.
+- **Supabase / PostgreSQL:** [supabase/schema.sql](supabase/schema.sql) define a estrutura completa de banco de dados com Row Level Security (RLS), incluindo preferências de acessibilidade (`usuario`), relatórios com causas e dicas (`relatorio`), controle de acesso a dados sensíveis (`solicitacao_acesso_sensivel`), liberações do supervisor (`pedido_liberacao_supervisor`), trilha de auditoria imutável (`audit_log`) e dupla confirmação para ações críticas (`confirmacao_sensivel`). O aplicativo web atual funciona localmente no navegador (`localStorage`), enquanto o workflow n8n do Thiago (`../Thiago-workflow.json`) integra-se diretamente ao PostgreSQL via queries parametrizadas, mascaramento LGPD e validação 2FA.
+- **Limites de segurança:** a proteção de senha, a expiração de sessão e o fluxo de aprovação reduzem riscos básicos, mas o `localStorage` e os controles de perfil podem ser alterados por quem controla o navegador. Pedidos não são enviados como notificações nem sincronizados entre dispositivos. Não existe validação de permissões no servidor; não use esta versão em produção nem com informações sensíveis.
+
+## Tecnologias
+
+- **React 18** e **TypeScript** para a interface e as regras da aplicação.
+- **Vite** para desenvolvimento e build.
+- **Tailwind CSS** para estilos e temas.
+- **Lucide React** e **Material Symbols** para ícones.
+- **Vitest** para testes automatizados.
+- **localStorage** para persistência local da demonstração.
+
+## Organização do código
+
+```text
+src/
+├── components/
+│   ├── common/       # Logo, ajuda contextual e componentes acessíveis
+│   ├── layout/       # Cabeçalho e navegação lateral
+│   └── modals/       # Formulários em janelas modais
+├── context/          # Estado global e permissões
+├── services/         # Persistência, cálculos, relatórios e exportação
+├── types/            # Tipos compartilhados da aplicação
+├── views/            # Telas do painel, lançamentos e configurações
+└── __tests__/        # Testes de regras de negócio e armazenamento
+
+supabase/
+└── schema.sql        # Esquema completo PostgreSQL/Supabase com RLS
+
+iniciar-servidor.bat  # Script Windows para iniciar o mini servidor local
+```
+
+## Equipe do projeto
 
 
 <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=140&color=0:10B981,100:065F46&section=footer" alt="Rodapé decorativo verde do Finance"/>
