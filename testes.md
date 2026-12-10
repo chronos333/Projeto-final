@@ -11,8 +11,8 @@ npm test
 
 ## Resumo da última execução
 
-- **Arquivos de teste:** 5 (`passed`)
-- **Total de testes:** 34 (`passed`)
+- **Arquivos de teste:** 6 (`passed`)
+- **Total de testes:** 37 (`passed`)
 - **Comando:** `npm test` (`vitest run`)
 
 ---
@@ -47,6 +47,12 @@ Valida o módulo de segurança de ponta (`cryptoSecurityService.ts`):
 
 ### 5. `src/__tests__/serverHealth.test.ts` (1 teste)
 Valida a conectividade real do servidor backend (`server/db.mjs`) com o banco **PostgreSQL** (`finance`).
+
+### 6. `src/__tests__/thiagoService.test.ts` (3 testes)
+Valida a segurança anti-vazamento da IA do Thiago (`thiagoService.ts`):
+- Mascaramento automático de CPF, CNPJ, e-mail e telefone antes do envio à IA.
+- Bloqueio imediato de requisições quando `confirmacao_2fa` é `false`.
+- Envio seguro de payload sanitizado quando `confirmacao_2fa` é `true`.
 =======
 # Bateria profissional de testes - Finance
 
