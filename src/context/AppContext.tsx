@@ -22,6 +22,7 @@ import {
   requestSensitiveDataAccess,
   decideSensitiveDataAccess,
 } from '../services/storage';
+import { loginOnServer, registerOnServer } from '../services/apiClient';
 import {
   Tema,
   PapelUsuario,
@@ -152,6 +153,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [state, authenticatedUserId]);
 
   const login = async (email: string, senha: string): Promise<boolean> => {
+    const serverRes = await loginOnServer(email, senha);
+    if (serverRes.ok && serverRes.data) {
+      const { usuario, empresa } = serverRes.data as {
+        usuario: { id: string; empresaId: string; nome: string; email: string; papel: 'ADMIN' | 'FINANCEIRO' | 'LEITOR' };
+        empresa: { id: string; nome: string; cnpj: string };
+      };
+      const account: AuthAccount = {
+        id: usuario.id,
+        empresaId: usuario.empresaId,
+        nome: usuario.nome,
+        email: usuario.email,
+        papel: usuario.papel,
+        nomeEmpresa: empresa.nome,
+        cnpj: empresa.cnpj,
+        regimeTributario: 'SIMPLES_NACIONAL',
+      };
+      setState(loadAppState(account.id, account));
+      saveAuthSession(account.id);
+      setAuthenticatedUserId(account.id);
+      setCurrentViewState('painel-geral');
+      return true;
+    }
+
+    if (serverRes.error && serverRes.error !== 'Servidor indisponível') {
+      return false;
+    }
+
     const account = await authenticateAccount(email, senha);
     if (!account) return false;
     setState(loadAppState(account.id, account));
@@ -162,6 +190,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const register = async (details: AccountRegistrationDetails): Promise<void> => {
+    const serverRes = await registerOnServer({
+      nome: details.nome,
+      email: details.email,
+      senha: details.senha,
+      empresaNome: details.nomeEmpresa,
+      cnpj: details.cnpj,
+    });
+    if (!serverRes.ok && serverRes.error && serverRes.error !== 'Servidor indisponível') {
+      throw new Error(serverRes.error);
+    }
     const account = await createAccount(details);
     loadAppState(account.id, account);
   };
