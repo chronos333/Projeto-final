@@ -1,6 +1,7 @@
 // Servidor Express conectado ao PostgreSQL para uso simultâneo por múltiplos usuários
 import express from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool, checkDatabaseHealth } from './db.mjs';
@@ -19,6 +20,78 @@ app.get('/api/health', async (_req, res) => {
     res.json({ status: 'ok', database: dbOk ? 'connected' : 'error' });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err instanceof Error ? err.message : 'Erro DB' });
+  }
+});
+
+/** Cadastra empresa + usuário ADMIN no PostgreSQL com hash PBKDF2-SHA256. */
+app.post('/api/auth/register', async (req, res) => {
+  const { nome, email, senha, empresaNome, cnpj } = req.body;
+  if (!nome || !email || !senha || !empresaNome || !cnpj) {
+    return res.status(400).json({ error: 'Preencha todos os campos obrigatórios.' });
+  }
+
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(senha, Buffer.from(salt, 'hex'), 100000, 32, 'sha256').toString('hex');
+
+  try {
+    const emp = await pool.query(
+      'INSERT INTO public.empresa (nome, cnpj) VALUES ($1, $2) RETURNING *',
+      [empresaNome.trim(), cnpj.trim()]
+    );
+    const usr = await pool.query(
+      `INSERT INTO public.usuario (empresa_id, nome, email, senha_hash, senha_salt, papel)
+       VALUES ($1, $2, $3, $4, $5, 'ADMIN')
+       RETURNING id, empresa_id, nome, email, papel`,
+      [emp.rows[0].id, nome.trim(), email.trim().toLowerCase(), hash, salt]
+    );
+    return res.status(201).json({ usuario: usr.rows[0], empresa: emp.rows[0] });
+  } catch (err) {
+    return res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao cadastrar' });
+  }
+});
+
+/** Autentica usuário no PostgreSQL comparando hash PBKDF2-SHA256. */
+app.post('/api/auth/login', async (req, res) => {
+  const { email, senha } = req.body;
+  if (!email || !senha) {
+    return res.status(400).json({ error: 'E-mail e senha são obrigatórios.' });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT u.*, e.nome AS empresa_nome, e.cnpj AS empresa_cnpj
+       FROM public.usuario u
+       JOIN public.empresa e ON e.id = u.empresa_id
+       WHERE lower(u.email) = lower($1) LIMIT 1`,
+      [email.trim()]
+    );
+    const user = rows[0];
+    if (!user || !user.senha_hash || !user.senha_salt) {
+      return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
+    }
+
+    const actual = crypto.pbkdf2Sync(senha, Buffer.from(user.senha_salt, 'hex'), 100000, 32, 'sha256');
+    const expected = Buffer.from(user.senha_hash, 'hex');
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+      return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
+    }
+
+    return res.json({
+      usuario: {
+        id: user.id,
+        empresaId: user.empresa_id,
+        nome: user.nome,
+        email: user.email,
+        papel: user.papel,
+      },
+      empresa: {
+        id: user.empresa_id,
+        nome: user.empresa_nome,
+        cnpj: user.empresa_cnpj,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : 'Erro no login' });
   }
 });
 
