@@ -171,7 +171,7 @@ export const SEED_DATA: AppState = {
       empresaId: null,
       nome: 'Salário Mínimo Vigente',
       subtitulo: 'Legislação Nacional • Brasil 2024/2026',
-      precoReferencia: 1412.00,
+      precoReferencia: 1621.00,
       icone: 'payments',
       categoriaObjeto: 'Economia',
     },
