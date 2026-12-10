@@ -1,5 +1,5 @@
 // Cliente HTTP para comunicação com o servidor Express + PostgreSQL
-import { PapelUsuario, RegimeTributario } from '../types';
+import { PapelUsuario, RegimeTributario, SolicitacaoAcessoSensivel } from '../types';
 import type { CompanyUserSummary } from './storage';
 
 const API_BASE =
@@ -140,6 +140,52 @@ export async function saveCompanyStateOnServer(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ estado }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Busca solicitações de acesso a dados sensíveis da empresa no PostgreSQL. */
+export async function fetchAccessRequestsFromServer(
+  empresaId: string
+): Promise<SolicitacaoAcessoSensivel[] | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/acesso-sensivel?empresaId=${encodeURIComponent(empresaId)}`);
+    if (!res.ok) return null;
+    return (await res.json()) as SolicitacaoAcessoSensivel[];
+  } catch {
+    return null;
+  }
+}
+
+/** Envia solicitação de acesso a dados sensíveis para o PostgreSQL. */
+export async function requestAccessOnServer(empresaId: string, userId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/acesso-sensivel/solicitar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ empresaId, userId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Registra decisão do administrador sobre acesso a dados sensíveis no PostgreSQL. */
+export async function decideAccessOnServer(
+  empresaId: string,
+  userId: string,
+  approved: boolean,
+  decididoPor: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/acesso-sensivel/decidir`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ empresaId, userId, approved, decididoPor }),
     });
     return res.ok;
   } catch {

@@ -32,6 +32,9 @@ import {
   deleteUserOnServer,
   fetchCompanyStateFromServer,
   saveCompanyStateOnServer,
+  fetchAccessRequestsFromServer,
+  requestAccessOnServer,
+  decideAccessOnServer,
 } from '../services/apiClient';
 import {
   Tema,
@@ -162,6 +165,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshCompanyUsers();
   }, [refreshCompanyUsers]);
 
+  // Sincroniza solicitações de acesso sensível em tempo real com o PostgreSQL.
+  useEffect(() => {
+    if (!authenticatedUserId) return;
+
+    const syncAccessRequests = () => {
+      void fetchAccessRequestsFromServer(state.empresa.id).then((remoteRequests) => {
+        if (!remoteRequests) return;
+        setState((prev) => {
+          const currentJson = JSON.stringify(prev.solicitacoesAcessoSensivel ?? []);
+          const remoteJson = JSON.stringify(remoteRequests);
+          if (currentJson === remoteJson) return prev;
+          return { ...prev, solicitacoesAcessoSensivel: remoteRequests };
+        });
+      });
+    };
+
+    syncAccessRequests();
+    const interval = window.setInterval(syncAccessRequests, 3000);
+    return () => window.clearInterval(interval);
+  }, [authenticatedUserId, state.empresa.id]);
+
   // Salva os dados da empresa e as preferências pessoais local e no PostgreSQL.
   useEffect(() => {
     if (!authenticatedUserId) return;
@@ -177,7 +201,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         configsEquivalencia: state.configsEquivalencia,
         relatorios: state.relatorios,
         metaLucroUnidades: state.metaLucroUnidades,
-        solicitacoesAcessoSensivel: state.solicitacoesAcessoSensivel,
       };
       void saveCompanyStateOnServer(state.empresa.id, sharedState);
     }, 400);
@@ -204,9 +227,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       upsertLocalAuthMirror(account);
       let nextState = loadAppState(account.id, account);
-      const remoteState = await fetchCompanyStateFromServer(account.empresaId);
+      const [remoteState, remoteRequests] = await Promise.all([
+        fetchCompanyStateFromServer(account.empresaId),
+        fetchAccessRequestsFromServer(account.empresaId),
+      ]);
       if (remoteState) {
         nextState = { ...nextState, ...(remoteState as Partial<AppState>), usuario: nextState.usuario };
+      }
+      if (remoteRequests) {
+        nextState = { ...nextState, solicitacoesAcessoSensivel: remoteRequests };
       }
       setState(nextState);
       saveAuthSession(account.id);
@@ -690,11 +719,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       regimeTributario: state.empresa.regimeTributario,
     };
     setState(requestSensitiveDataAccess(state, requester));
+    void requestAccessOnServer(state.empresa.id, requester.id);
   };
 
   const decideSensitiveAccess = (userId: string, approved: boolean): void => {
     const actor = getActorAccount();
     setState(decideSensitiveDataAccess(state, actor, userId, approved));
+    void decideAccessOnServer(state.empresa.id, userId, approved, actor.id);
   };
 
   return (

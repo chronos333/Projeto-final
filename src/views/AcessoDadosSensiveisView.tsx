@@ -55,8 +55,8 @@ export const AcessoDadosSensiveisView: React.FC = () => {
           <div className="rounded-xl border border-tertiary/40 bg-tertiary/10 p-4" role="status">
             <p className="text-sm font-semibold text-on-surface">Solicitação aguardando aprovação</p>
             <p className="text-xs text-on-surface-variant mt-1">
-              Enviada em {new Date(sensitiveAccessRequest.solicitadoEm).toLocaleString('pt-BR')}. Peça ao
-              administrador para entrar neste mesmo navegador e analisar o pedido.
+              Enviada em {new Date(sensitiveAccessRequest.solicitadoEm).toLocaleString('pt-BR')}. O administrador já pode
+              aprovar o pedido na tela Equipe &amp; Usuários.
             </p>
           </div>
         )}
@@ -94,8 +94,7 @@ export const AcessoDadosSensiveisView: React.FC = () => {
         </div>
 
         <p className="text-[11px] leading-relaxed text-on-surface-variant border-t border-surface-container-high pt-4">
-          Nesta versão demonstrativa, a solicitação fica salva apenas no navegador atual; ela não envia notificações
-          nem sincroniza com outros dispositivos.
+          Sua solicitação é sincronizada automaticamente com o servidor para análise em tempo real pelo administrador.
         </p>
       </section>
     </main>
