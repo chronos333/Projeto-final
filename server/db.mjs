@@ -8,7 +8,7 @@ const { Pool } = pg;
 
 export const pool = new Pool({
   connectionString:
-    process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/finance',
+    process.env.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/finance',
 });
 
 /** Testa a conectividade com o PostgreSQL. */
