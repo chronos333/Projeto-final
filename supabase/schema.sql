@@ -7,6 +7,22 @@
 -- Habilita extensão para UUID se necessário
 create extension if not exists "uuid-ossp";
 
+-- Compatibilidade com PostgreSQL puro / pgAdmin 4 (caso o schema auth do Supabase não exista)
+do $$
+begin
+    if not exists (select 1 from information_schema.schemata where schema_name = 'auth') then
+        create schema auth;
+    end if;
+    if not exists (
+        select 1 from pg_proc p
+        join pg_namespace n on p.pronamespace = n.oid
+        where n.nspname = 'auth' and p.proname = 'uid'
+    ) then
+        execute 'create function auth.uid() returns uuid language sql stable as $f$ select nullif(current_setting(''app.current_user_id'', true), '''')::uuid; $f$';
+    end if;
+end
+$$;
+
 -- 1. TABELA EMPRESA (RF02)
 create table if not exists public.empresa (
     id uuid primary key default gen_random_uuid(),
@@ -210,6 +226,7 @@ create table if not exists public.audit_log (
     registro_id uuid,
     dados_anteriores jsonb,
     dados_novos jsonb,
+    hmac_assinatura varchar(128), -- Assinatura HMAC-SHA256 para garantir integridade do registro
     ip_origem varchar(45),
     criado_em timestamp with time zone default timezone('utc'::text, now()) not null
 );
@@ -318,7 +335,8 @@ create table if not exists public.pedido_liberacao_supervisor (
     criado_em timestamp with time zone default timezone('utc'::text, now()) not null,
     avaliado_por_id uuid references public.usuario(id) on delete set null,
     avaliado_em timestamp with time zone,
-    observacao_supervisor text
+    observacao_supervisor text,
+    hmac_assinatura varchar(128) -- Assinatura HMAC-SHA256 da decisao do supervisor
 );
 
 create index if not exists idx_pedido_supervisor_empresa_status
